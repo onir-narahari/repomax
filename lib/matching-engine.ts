@@ -161,10 +161,25 @@ export function displayScore(confidence: number | null, postedAt: string | null 
   return (confidence ?? 0) * recencyMultiplier(postedAt, now)
 }
 
-// Bounds the active job pool pulled per run. Brute-force cosine over this
-// many vectors in app code is still microseconds-to-low-milliseconds (PRD
-// §8) — this just caps query/payload size as the pool grows past ~1000.
-const JOB_POOL_LIMIT = 2000
+// How many nearest postings Postgres returns per repo. Must stay >=
+// RETRIEVE_TOP_N for selectPoolFromPerRepoCandidates to be equivalent to
+// scoring the full cross product (see the proof on that function). Doubled
+// so the grad-only re-filter applied afterwards can drop rows without
+// pushing a repo's usable list below RETRIEVE_TOP_N.
+const RPC_CANDIDATES_PER_REPO = RETRIEVE_TOP_N * 2
+
+// Shape returned by the match_jobs_for_repo RPC
+// (supabase/migrations/0008_job_postings_vector_search.sql). Deliberately
+// has no embedding column — keeping vectors server-side is the entire point.
+interface JobMatchRpcRow {
+  id: string
+  title: string
+  company: string
+  location: string | null
+  tech_tags: string[] | null
+  posted_at: string | null
+  similarity: number
+}
 
 // ---------------------------------------------------------------------------
 // Pure functions — retrieve / rank / dedupe / cap. No I/O; unit tested.
@@ -203,30 +218,52 @@ export function retrieveTopCandidates(
   jobs: JobEmbeddingInput[],
   topN: number = RETRIEVE_TOP_N
 ): RetrievalCandidate[] {
-  const allPairs: RetrievalCandidate[] = []
-  for (const repo of repos) {
-    for (const job of jobs) {
-      allPairs.push({
-        jobPostingId: job.jobPostingId,
-        matchedRepoName: repo.repoName,
-        semanticSimilarity: cosineSimilarity(repo.embedding, job.embedding),
-      })
-    }
-  }
-  allPairs.sort((a, b) => b.semanticSimilarity - a.semanticSimilarity)
-
   const byRepo = new Map<string, RetrievalCandidate[]>()
-  for (const repo of repos) byRepo.set(repo.repoName, [])
-  for (const p of allPairs) byRepo.get(p.matchedRepoName)?.push(p)
+  for (const repo of repos) {
+    const pairs = jobs.map((job) => ({
+      jobPostingId: job.jobPostingId,
+      matchedRepoName: repo.repoName,
+      semanticSimilarity: cosineSimilarity(repo.embedding, job.embedding),
+    }))
+    pairs.sort((a, b) => b.semanticSimilarity - a.semanticSimilarity)
+    byRepo.set(repo.repoName, pairs)
+  }
+  return selectPoolFromPerRepoCandidates(
+    repos.map((r) => r.repoName),
+    byRepo,
+    topN
+  )
+}
+
+// The selection half of step 1, split out so it can run over per-repo ranked
+// lists from any source. Two callers: retrieveTopCandidates above (which
+// scores every pair in JS) and the pgvector path in computeMatchesForUser
+// (which asks Postgres for each repo's top matches instead of pulling all
+// 1500-odd job embeddings over the wire — see the comment there).
+//
+// Each list in `byRepo` must already be sorted by descending similarity.
+// Feeding it per-repo top-K rather than the full cross product does not
+// change the result as long as K >= topN: a pair in the global top-N has at
+// most N-1 pairs ahead of it overall, so at most N-1 from its own repo, so it
+// cannot rank below N within its own list. The JS caller passes full lists
+// and the RPC caller passes top-RETRIEVE_TOP_N, so both satisfy that.
+export function selectPoolFromPerRepoCandidates(
+  repoNames: string[],
+  byRepo: Map<string, RetrievalCandidate[]>,
+  topN: number = RETRIEVE_TOP_N
+): RetrievalCandidate[] {
+  const allPairs = repoNames
+    .flatMap((name) => byRepo.get(name) ?? [])
+    .sort((a, b) => b.semanticSimilarity - a.semanticSimilarity)
 
   const key = (p: RetrievalCandidate) => `${p.matchedRepoName} ${p.jobPostingId}`
   const included = new Set<string>()
   const pool: RetrievalCandidate[] = []
 
   for (let round = 0; round < MIN_CANDIDATES_PER_REPO && pool.length < topN; round++) {
-    for (const repo of repos) {
+    for (const repoName of repoNames) {
       if (pool.length >= topN) break
-      const candidate = byRepo.get(repo.repoName)?.[round]
+      const candidate = byRepo.get(repoName)?.[round]
       if (!candidate) continue
       pool.push(candidate)
       included.add(key(candidate))
@@ -682,37 +719,66 @@ export async function computeMatchesForUser(userId: string): Promise<ComputeMatc
     return { userId, repoCount: 0, candidatesRetrieved: 0, matchesWritten: 0 }
   }
 
-  // --- Load all active job embeddings (shared across every user) ---
+  // --- Retrieve each repo's nearest postings (pgvector, inside Postgres) ---
   // Hard recency cutoff: `is_active` only means "still on today's feed run",
   // not "fresh" — some postings stay open for months. Filter at the query
   // itself so a stale posting never reaches ranking regardless of how well
   // it scores (2026-07-20 fix — a 7-month-old posting was showing up).
+  //
+  // 2026-08-09: this used to select the whole active pool *including the
+  // embedding column* and cosine every pair in JS. Measured, a vector(1536)
+  // serializes to ~19KB of JSON, so at ~1,270 embedded postings each user
+  // pulled ~23MB — and the cron fans every user out at once, asking Postgres
+  // for ~350MB in a single burst. It answered `canceling statement due to
+  // statement timeout` and 14 of 15 users silently got no digest. Postgres
+  // does the distance math now and returns only each repo's nearest rows,
+  // with no embeddings on the wire (~5KB per repo).
   const recencyCutoffIso = new Date(Date.now() - RECENCY_CUTOFF_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const { data: jobRows, error: jobErr } = await admin
-    .from('job_postings')
-    .select('id, title, company, location, tech_tags, posted_at, embedding')
-    .eq('is_active', true)
-    .not('embedding', 'is', null)
-    .gte('posted_at', recencyCutoffIso)
-    .limit(JOB_POOL_LIMIT)
 
-  if (jobErr) throw new Error(`JOB_POSTINGS_FETCH_FAILED: ${jobErr.message}`)
+  const perRepoResults = await Promise.all(
+    repoEmbeddings.map(async (repo) => {
+      const { data, error } = await admin.rpc('match_jobs_for_repo', {
+        query_embedding: repo.embedding,
+        cutoff: recencyCutoffIso,
+        match_limit: RPC_CANDIDATES_PER_REPO,
+      })
+      if (error) throw new Error(`JOB_POSTINGS_FETCH_FAILED: ${error.message}`)
+      return { repoName: repo.repoName, rows: (data ?? []) as JobMatchRpcRow[] }
+    })
+  )
 
-  // Defensive re-filter for grad-only postings: isGradOnlyPosting is applied
-  // at ingest (lib/job-postings.ts) so new postings never get embedded, but
-  // this catches anything already sitting in the DB from before that filter
-  // existed, or added since without going through a fresh ingest.
-  const jobPostings = ((jobRows ?? []) as JobPostingRow[]).filter((j) => !isGradOnlyPosting(j.title))
+  const byRepo = new Map<string, RetrievalCandidate[]>()
   const jobById = new Map<string, JobPostingRow>()
-  const jobEmbeddings: JobEmbeddingInput[] = []
-  for (const j of jobPostings) {
-    const embedding = parseEmbedding(j.embedding)
-    if (!embedding) continue
-    jobById.set(j.id, j)
-    jobEmbeddings.push({ jobPostingId: j.id, embedding, postedAt: j.posted_at })
+  for (const { repoName, rows } of perRepoResults) {
+    // Defensive re-filter for grad-only postings: isGradOnlyPosting is applied
+    // at ingest (lib/job-postings.ts) so new postings never get embedded, but
+    // this catches anything already sitting in the DB from before that filter
+    // existed, or added since without going through a fresh ingest. The RPC
+    // overfetches (RPC_CANDIDATES_PER_REPO) so removals here can't starve the
+    // pool below the top-N the selection step needs.
+    const usable = rows.filter((r) => !isGradOnlyPosting(r.title))
+    for (const r of usable) {
+      jobById.set(r.id, {
+        id: r.id,
+        title: r.title,
+        company: r.company,
+        location: r.location,
+        tech_tags: r.tech_tags,
+        posted_at: r.posted_at,
+        embedding: null,
+      })
+    }
+    byRepo.set(
+      repoName,
+      usable.map((r) => ({
+        jobPostingId: r.id,
+        matchedRepoName: repoName,
+        semanticSimilarity: r.similarity,
+      }))
+    )
   }
 
-  if (jobEmbeddings.length === 0) {
+  if (jobById.size === 0) {
     return { userId, repoCount: repoEmbeddings.length, candidatesRetrieved: 0, matchesWritten: 0 }
   }
 
@@ -726,11 +792,14 @@ export async function computeMatchesForUser(userId: string): Promise<ComputeMatc
   const seenIds = new Set((seenRows ?? []).map((r) => r.job_posting_id as string))
 
   // --- Retrieve → drop seen → dedupe → rank (pure funnel, see above) ---
-  const retrieved = retrieveTopCandidates(repoEmbeddings, jobEmbeddings)
+  const retrieved = selectPoolFromPerRepoCandidates(
+    repoEmbeddings.map((r) => r.repoName),
+    byRepo
+  )
   const unseen = dropSeen(retrieved, seenIds)
   const withSeenFloor = restoreRepoFloorIfFullySeen(retrieved, unseen)
   const deduped = dedupeByHighestScoringRepo(withSeenFloor)
-  const postedAtByJobId = new Map(jobPostings.map((j) => [j.id, j.posted_at]))
+  const postedAtByJobId = new Map([...jobById.values()].map((j) => [j.id, j.posted_at]))
   const ranked = rankCandidates(deduped, postedAtByJobId, new Date())
   const topForRerank = selectForRerank(
     ranked,
