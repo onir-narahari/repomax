@@ -37,7 +37,7 @@ export default function LandingHero() {
               className="anim-in mt-6 max-w-lg text-base leading-relaxed text-[#A0A5B0] sm:mt-7 sm:text-lg"
               style={{ animationDelay: '160ms' }}
             >
-              A Repo Score with specific gaps, plus 3 matched jobs in your inbox every day at noon.
+              A Repo Score with specific gaps, plus the questions an interviewer will ask about your project.
             </p>
 
             <div className="anim-in mt-8 sm:mt-9" style={{ animationDelay: '210ms' }}>

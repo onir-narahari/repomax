@@ -1,15 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import posthog from 'posthog-js'
-import { Home, Clock, ArrowLeft, ArrowRight, ExternalLink, ChevronRight, Plus, Check, Menu, Briefcase, X, RefreshCw, Mail, Lock } from 'lucide-react'
+import { Home, Clock, ArrowLeft, ArrowRight, ExternalLink, ChevronRight, Plus, Check, Menu, MessagesSquare, X, Lock } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import Wordmark from '@/components/Wordmark'
 import ProfileButton from '@/components/ProfileButton'
 import OutputTabs from '@/components/OutputTabs'
-import JobsOnboardingConfirm from '@/components/JobsOnboardingConfirm'
 import Sparkline from '@/components/Sparkline'
 import { LANGUAGE_COLORS, fmtUpdated } from '@/components/GitHubRepoPicker'
 import type { AnalyzeResponse, GitHubUserRepo } from '@/types'
@@ -17,35 +16,28 @@ import type { User } from '@supabase/supabase-js'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
-type View = 'home' | 'past' | 'detail' | 'repos' | 'jobs'
+type View = 'home' | 'past' | 'detail' | 'repos' | 'prep'
 
-type RepoFetchStatus = 'ok' | 'failed'
-
-// One match within a repo section — the shape returned per-item by
-// GET /api/jobs/matches (see docs/prd-job-matching-revamp.md JM-9). Repo
-// attribution lives one level up (RepoMatchGroup.repoName), not on the
-// match itself, since the grouped UI already makes it the section header.
-interface RepoJobMatch {
-  title: string
-  company: string
-  location: string | null
-  techTags: string[]
-  reason: string
-  url: string
-  matchRank: number
-  postedAt: string | null
-  // null when the matching engine's fallback path picked this candidate
-  // without a GPT score (see lib/matching-engine.ts) — labeled as "Possible
-  // fit" rather than hidden or given a fabricated number.
-  confidence: number | null
+// One interview question derived from a scored repo. `question` is the
+// Prefers the scan's `repoScore.interviewQuestions` (3 grounded behavioral
+// questions), falling back to `missingProof.claims[].interviewNote` for
+// scans that predate that field. `detail` is the "what a strong answer
+// covers" line (or the underlying claim); `source` is the file/claim it's
+// grounded in; `soft` marks a claim the repo can't back up yet.
+interface PrepQuestion {
+  question: string
+  detail: string | null
+  source: string | null
+  soft: boolean
 }
 
-// One section of the grouped jobs view — always present for every candidate
-// repo, even with zero matches or a failed fetch (JM-12/13/14).
-interface RepoMatchGroup {
+// One repo's interview-prep section — its readiness line plus every question
+// pulled from that repo's latest scan.
+interface PrepGroup {
+  repoUrl: string
   repoName: string
-  fetchStatus: RepoFetchStatus
-  matches: RepoJobMatch[]
+  readinessNote: string | null
+  questions: PrepQuestion[]
 }
 
 interface SavedScore {
@@ -110,21 +102,50 @@ function freshnessTone(iso: string): Tier {
   return 'muted'
 }
 
-// Every match now always shows — the confidence gate only decides how it's
-// labeled, not whether it's shown at all (2026-07-20: "no repo left with a
-// wall"). null means the matching engine's fallback picked this candidate
-// without a GPT score at all, so it gets the lowest, most honest tier.
-function matchFitTier(confidence: number | null) {
-  if (confidence === null) {
-    return { label: 'Possible fit', className: 'border-[#1E2A3D] bg-[#111827] text-[#687386]' }
+// Turns saved scans into interview-prep sections — no network call.
+// Preference order per repo:
+//   1. repoScore.interviewQuestions — 3 grounded behavioral questions
+//   2. repoScore.missingProof.claims[].interviewNote — per-claim probes
+//   3. repoScore.weaknesses — "be ready to defend this"
+// Repos with no scored result, or nothing interview-relevant, are dropped.
+function buildInterviewPrep(histories: RepoHistory[]): PrepGroup[] {
+  const groups: PrepGroup[] = []
+
+  for (const rh of histories) {
+    const score = rh.latest.result?.repoScore
+    if (!score) continue
+
+    const questions: PrepQuestion[] = []
+    const proof = score.missingProof
+
+    if (score.interviewQuestions && score.interviewQuestions.length > 0) {
+      for (const q of score.interviewQuestions) {
+        questions.push({ question: q.question, detail: q.whatToCover || null, source: q.groundedIn || null, soft: false })
+      }
+    } else if (proof) {
+      for (const c of proof.claims) {
+        if (!c.interviewNote) continue
+        questions.push({ question: c.interviewNote, detail: null, source: c.claim || null, soft: c.status === 'missing' })
+      }
+    }
+
+    if (questions.length === 0) {
+      for (const w of score.weaknesses ?? []) {
+        questions.push({ question: `Be ready to explain: ${w}`, detail: null, source: null, soft: false })
+      }
+    }
+
+    if (questions.length === 0) continue
+
+    groups.push({
+      repoUrl: rh.repoUrl,
+      repoName: rh.repoName,
+      readinessNote: proof?.readinessNote ?? null,
+      questions,
+    })
   }
-  if (confidence >= 75) {
-    return { label: 'Strong fit', className: 'border-[#22C55E]/20 bg-[#22C55E]/10 text-[#22C55E]' }
-  }
-  if (confidence >= 50) {
-    return { label: 'Good fit', className: 'border-blue-400/20 bg-blue-400/10 text-blue-400' }
-  }
-  return { label: 'Possible fit', className: 'border-[#1E2A3D] bg-[#111827] text-[#687386]' }
+
+  return groups
 }
 
 // One repo's full scan history, derived client-side from the flat `scores`
@@ -336,71 +357,34 @@ function NavButtons({ items, onSelect }: { items: NavItem[]; onSelect: (id: View
   )
 }
 
-function JobMatchCard({ m }: { m: RepoJobMatch }) {
-  const tier = matchFitTier(m.confidence)
+function InterviewQuestionCard({ q }: { q: PrepQuestion }) {
   return (
     <div className="flex w-full flex-col rounded-xl border border-[#1E2A3D] bg-[#0D111C] p-5">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-[#F5F3EA]">{m.title}</p>
-          <p className="mt-0.5 truncate text-xs text-[#687386]">
-            {m.company}
-            {m.location ? ` · ${m.location}` : ''}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {m.postedAt && (
-            <span className="rounded-full border border-[#1E2A3D] bg-[#111827] px-2 py-0.5 text-[10px] text-[#687386]">
-              Posted {fmtUpdated(m.postedAt)}
-            </span>
-          )}
-          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${tier.className}`}>
-            {tier.label}
+        <p className="text-sm font-medium leading-snug text-[#F5F3EA]">{q.question}</p>
+        {q.soft && (
+          <span className="shrink-0 rounded-full border border-[#F59E0B]/20 bg-[#F59E0B]/10 px-2 py-0.5 text-[10px] font-bold text-[#F59E0B]">
+            Can&apos;t prove yet
           </span>
-        </div>
+        )}
       </div>
-
-      {m.techTags.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {m.techTags.slice(0, 5).map((tag) => (
-            <span key={tag} className="rounded-full border border-[#1E2A3D] bg-[#111827] px-2 py-0.5 text-[10px] text-[#9AA3B5]">
-              {tag}
-            </span>
-          ))}
-        </div>
+      {q.detail && (
+        <p className="mt-2 text-xs leading-relaxed text-[#9AA3B5]">{q.detail}</p>
       )}
-
-      <p className="mt-3 text-sm leading-snug text-[#9AA3B5]">{m.reason}</p>
-
-      <div className="mt-4 flex items-center justify-end border-t border-[#1E2A3D] pt-3">
-        <a
-          href={m.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => posthog.capture('job_match_apply_clicked', { company: m.company, confidence: m.confidence })}
-          className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#F5F3EA] px-3 py-1.5 text-xs font-semibold text-[#070A12] transition hover:bg-white"
-        >
-          Apply <ExternalLink className="h-3 w-3" />
-        </a>
-      </div>
+      {q.source && (
+        <p className="mt-2 text-[11px] leading-relaxed text-[#687386]">
+          Grounded in: <span className="text-[#9AA3B5]">{q.source}</span>
+        </p>
+      )}
     </div>
   )
 }
 
-// Dynamic header/summary copy (JM-17) — reflects the actual match count and
-// repo spread instead of a hardcoded number.
-function jobsHeaderCopy(groups: RepoMatchGroup[] | null): string {
-  if (groups === null) return 'Matching open roles to your GitHub repos.'
-  if (groups.length === 0) return 'No eligible repos found to match against yet.'
-
-  const totalMatches = groups.reduce((sum, g) => sum + g.matches.length, 0)
-  const reposWithMatches = groups.filter((g) => g.matches.length > 0).length
-
-  if (totalMatches === 0) {
-    return `Checked ${groups.length} of your repos — no strong matches yet.`
-  }
-
-  return `${totalMatches} role${totalMatches === 1 ? '' : 's'} across ${reposWithMatches} of your project${reposWithMatches === 1 ? '' : 's'}.`
+// Header/summary copy — reflects the actual repo + question spread.
+function prepHeaderCopy(groups: PrepGroup[]): string {
+  if (groups.length === 0) return 'Score a repo to see the questions an interviewer will ask.'
+  const totalQuestions = groups.reduce((sum, g) => sum + g.questions.length, 0)
+  return `${totalQuestions} question${totalQuestions === 1 ? '' : 's'} across ${groups.length} scored repo${groups.length === 1 ? '' : 's'}.`
 }
 
 function RepoGridSkeleton() {
@@ -629,34 +613,49 @@ function ScoreReposSection({
   )
 }
 
-// Always the same teaser, regardless of GitHub/onboarding/match state — same
-// idea as ContinueBannerTeaser/ScoredDashboardTeaser elsewhere on Home:
-// illustrative rows blurred behind a centered CTA. Home teases; the Jobs tab
-// (which onViewJobs routes to) is where real per-state handling (connect
-// GitHub, run onboarding, show real matches, errors) actually lives.
-function ApplyJobsSection({ onViewJobs }: { onViewJobs: () => void }) {
+// Home's Interview Prep card. With no scored repos it's a blurred teaser
+// (same idea as ScoredDashboardTeaser); once there's real prep it shows the
+// first couple of questions inline. The Prep tab (onView routes there) owns
+// the full per-repo breakdown and the empty state.
+function InterviewPrepSection({ prepGroups, onView }: { prepGroups: PrepGroup[]; onView: () => void }) {
+  const preview = prepGroups.flatMap((g) => g.questions).slice(0, 3)
+  const hasPrep = preview.length > 0
+
   return (
     <div className="flex flex-col rounded-2xl border border-[#1E2A3D] bg-[#0D111C] p-7 lg:col-span-2">
-      <h2 className="text-2xl font-bold tracking-tight text-[#F5F3EA]">Apply to jobs</h2>
-      <p className="mt-1 text-sm text-[#687386]">3 jobs matched to your GitHub profile and skills.</p>
+      <h2 className="text-2xl font-bold tracking-tight text-[#F5F3EA]">Interview prep</h2>
+      <p className="mt-1 text-sm text-[#687386]">
+        {hasPrep
+          ? 'The questions an interviewer will ask about your projects.'
+          : 'Score a repo to see what an interviewer will ask.'}
+      </p>
 
       <div className="mt-6 space-y-3">
-        {[1, 2, 3].map((n) => (
-          <div key={n} className="flex items-center gap-3 rounded-lg bg-[#090D16] px-4 py-3.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F9A8D4]/15 text-xs font-bold text-[#F9A8D4]">
-              {n}
-            </span>
-            <div aria-hidden className="h-3 select-none rounded-full bg-[#1E2A3D] blur-[4px]" style={{ width: `${64 - n * 10}%` }} />
-          </div>
-        ))}
+        {hasPrep
+          ? preview.map((q, i) => (
+              <div key={i} className="flex items-start gap-3 rounded-lg bg-[#090D16] px-4 py-3.5">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F9A8D4]/15 text-xs font-bold text-[#F9A8D4]">
+                  {i + 1}
+                </span>
+                <p className="text-sm leading-snug text-[#9AA3B5]">{q.question}</p>
+              </div>
+            ))
+          : [1, 2, 3].map((n) => (
+              <div key={n} className="flex items-center gap-3 rounded-lg bg-[#090D16] px-4 py-3.5">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F9A8D4]/15 text-xs font-bold text-[#F9A8D4]">
+                  {n}
+                </span>
+                <div aria-hidden className="h-3 select-none rounded-full bg-[#1E2A3D] blur-[4px]" style={{ width: `${72 - n * 10}%` }} />
+              </div>
+            ))}
       </div>
 
       <button
         type="button"
-        onClick={onViewJobs}
+        onClick={onView}
         className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-lg bg-[#F9A8D4] px-5 py-2.5 text-sm font-semibold text-[#070A12] shadow-[0_6px_16px_-6px_rgba(249,168,212,0.5)] transition hover:brightness-110"
       >
-        See your 3 matches <ArrowRight className="h-3.5 w-3.5" />
+        {hasPrep ? 'Open interview prep' : 'Score a repo to unlock'} <ArrowRight className="h-3.5 w-3.5" />
       </button>
     </div>
   )
@@ -673,12 +672,6 @@ export default function ProfilePage() {
   const [loading, setLoading]   = useState(true)
   const [githubRepos, setGithubRepos] = useState<GitHubUserRepo[] | null>(null)
   const [githubReposError, setGithubReposError] = useState('')
-  const [jobMatchGroups, setJobMatchGroups] = useState<RepoMatchGroup[] | null>(null)
-  const [jobMatchesError, setJobMatchesError] = useState('')
-  const [jobMatchesRefreshing, setJobMatchesRefreshing] = useState(false)
-  const [jobsProfile, setJobsProfile] = useState<{ onboarded: boolean; status: 'active' | 'needs_reonboarding'; repoNames: string[] } | null>(null)
-  const [jobsProfileError, setJobsProfileError] = useState('')
-  const [jobsConfirmMode, setJobsConfirmMode] = useState<'edit' | null>(null)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const mobileNavRef = useRef<HTMLDivElement>(null)
 
@@ -722,6 +715,7 @@ export default function ProfilePage() {
   const repoHistories = useMemo(() => buildRepoHistories(scores), [scores])
   const scoredStats = useMemo(() => repoDashboardStats(repoHistories), [repoHistories])
   const nudgeTarget = useMemo(() => lowestScoringHistory(repoHistories), [repoHistories])
+  const prepGroups = useMemo(() => buildInterviewPrep(repoHistories), [repoHistories])
 
   useEffect(() => {
     if (!githubUsername) return
@@ -733,73 +727,6 @@ export default function ProfilePage() {
       })
       .catch(() => setGithubReposError('Could not load your repos from GitHub.'))
   }, [githubUsername])
-
-  // Checks the onboarding gate for job matching (issue #15) as soon as
-  // GitHub is connected — not gated on the jobs view being open — so the
-  // "Analyzing your projects…" work the confirm screen kicks off has as
-  // much of a head start as possible (docs/prd-job-matching.md §9).
-  useEffect(() => {
-    if (!githubUsername) return
-    fetch('/api/jobs/profile')
-      .then(async (res) => {
-        if (!res.ok) throw new Error()
-        const data = await res.json()
-        setJobsProfile({
-          onboarded: data.onboarded as boolean,
-          status: data.status as 'active' | 'needs_reonboarding',
-          repoNames: data.repoNames as string[],
-        })
-      })
-      .catch(() => setJobsProfileError('Could not check your job-matching setup.'))
-  }, [githubUsername])
-
-  // Fetches /api/jobs/matches (JM-9's grouped-by-repo shape). `refresh: true`
-  // bypasses the daily cache — used by the manual refresh button (JM-16) and
-  // the per-repo retry action (JM-14) so the candidate set is reflected
-  // immediately rather than waiting a day.
-  const fetchJobMatches = useCallback((opts?: { refresh?: boolean }) => {
-    setJobMatchesError('')
-    if (opts?.refresh) setJobMatchesRefreshing(true)
-    return fetch(`/api/jobs/matches${opts?.refresh ? '?refresh=1' : ''}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error()
-        const data = await res.json()
-        setJobMatchGroups(data.repos as RepoMatchGroup[])
-      })
-      .catch(() => setJobMatchesError('Could not load your matched roles right now.'))
-      .finally(() => setJobMatchesRefreshing(false))
-  }, [])
-
-  // Only pull matches (the old live-compute path, unchanged by issue #15 —
-  // see #17) once onboarding is actually done; otherwise the user is still
-  // on the confirm screen and there's nothing meaningful to show yet. Home's
-  // Apply-to-jobs card is a static teaser regardless of match state (always
-  // routes into this tab), so this only needs to fire once the Jobs tab is
-  // actually open.
-  useEffect(() => {
-    if (view !== 'jobs' || !githubUsername || jobMatchGroups !== null) return
-    if (!jobsProfile?.onboarded) return
-    fetchJobMatches()
-  }, [view, githubUsername, jobMatchGroups, jobsProfile, fetchJobMatches])
-
-  // Onboarding confirm screen (issue #15). `jobsConfirmScreenMode` derives
-  // straight from state rather than being tracked separately: an
-  // unonboarded user is always shown the onboarding flow (nothing to
-  // toggle), while 'edit' is an explicit, dismissible re-entry via the
-  // "Edit my projects" affordance.
-  const jobsConfirmScreenMode: 'onboarding' | 'edit' | null =
-    jobsConfirmMode === 'edit' ? 'edit' : jobsProfile && !jobsProfile.onboarded ? 'onboarding' : null
-
-  const openEditProjects = useCallback(() => {
-    posthog.capture('jobs_edit_projects_clicked')
-    setJobsConfirmMode('edit')
-  }, [])
-  const cancelEditProjects = useCallback(() => setJobsConfirmMode(null), [])
-
-  const handleJobsProfileConfirmed = useCallback((repoNames: string[]) => {
-    setJobsProfile((prev) => ({ onboarded: true, status: prev?.status ?? 'active', repoNames }))
-    setJobsConfirmMode(null)
-  }, [])
 
   const openDetail = (s: SavedScore) => { setSelected(s); setView('detail') }
   const rescan     = (s: SavedScore) => router.push(`/generate?repo=${encodeURIComponent(s.repo_url)}`)
@@ -813,7 +740,7 @@ export default function ProfilePage() {
     ...(githubUsername
       ? [{ id: 'repos' as View, label: 'My GitHub Repos', Icon: GithubIcon, active: view === 'repos', badge: githubRepos && githubRepos.length > 0 ? githubRepos.length : null }]
       : []),
-    { id: 'jobs', label: 'My Job Postings', Icon: Briefcase, active: view === 'jobs', badge: null },
+    { id: 'prep', label: 'Interview Prep', Icon: MessagesSquare, active: view === 'prep', badge: prepGroups.length > 0 ? prepGroups.length : null },
   ]
 
   const selectView = (id: View) => {
@@ -916,7 +843,7 @@ export default function ProfilePage() {
                   onScanRepo={scanRepo}
                   onViewAllRepos={() => setView('repos')}
                 />
-                <ApplyJobsSection onViewJobs={() => { posthog.capture('jobs_teaser_view_matches_clicked'); setView('jobs') }} />
+                <InterviewPrepSection prepGroups={prepGroups} onView={() => { posthog.capture('interview_prep_teaser_clicked'); setView('prep') }} />
               </div>
 
             </div>
@@ -1005,182 +932,64 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* ═══ MY JOB POSTINGS ═══════════════════════════════════════════════════ */}
-        {view === 'jobs' && (
+        {/* ═══ INTERVIEW PREP ═══════════════════════════════════════════════════ */}
+        {view === 'prep' && (
           <div className="flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-5xl px-6 py-8 sm:px-8 sm:py-10">
 
               <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight text-[#F5F3EA]">My job postings</h1>
+                  <h1 className="text-2xl font-semibold tracking-tight text-[#F5F3EA]">Interview prep</h1>
                   <p className="mt-1 text-sm text-[#687386]">
-                    {jobsConfirmScreenMode ? 'One-time setup — confirm the projects that represent you.' : jobsHeaderCopy(jobMatchGroups)}
+                    {loading ? 'Loading…' : prepHeaderCopy(prepGroups)}
                   </p>
                 </div>
-                {githubUsername && jobsProfile?.onboarded && !jobsConfirmScreenMode && (
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <button
-                      type="button"
-                      onClick={openEditProjects}
-                      className="text-xs font-medium text-[#7AA7FF] underline-offset-2 transition hover:text-[#9DBBFF] hover:underline"
-                    >
-                      Edit my projects for tomorrow&apos;s matching
-                    </button>
-                    <span className="text-[11px] text-[#3D4A60]">Matching runs once a day — changes apply to the next run.</span>
-                  </div>
+                {prepGroups.length > 0 && (
+                  <Link
+                    href="/generate"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#1E2A3D] bg-[#0D111C] px-4 py-2 text-sm font-medium text-[#9AA3B5] transition hover:border-[#334155] hover:text-[#F5F3EA]"
+                  >
+                    <Plus className="h-4 w-4" /> Score another repo
+                  </Link>
                 )}
               </div>
 
-              {!githubUsername && (
+              {!loading && prepGroups.length === 0 && (
                 <div className="flex flex-col items-center rounded-xl border border-dashed border-[#1E2A3D] px-6 py-16 text-center">
                   <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#111827]">
-                    <Briefcase className="h-4 w-4 text-[#3D4A60]" />
+                    <MessagesSquare className="h-4 w-4 text-[#3D4A60]" />
                   </span>
-                  <p className="text-sm font-medium text-[#9AA3B5]">Connect GitHub to get matched.</p>
+                  <p className="text-sm font-medium text-[#9AA3B5]">Score a repo to get interview questions.</p>
                   <p className="mt-1 max-w-sm text-xs text-[#3D4A60]">
-                    Job matching is available for accounts signed in with GitHub — it looks at 3-4 of your active public repos (no forks, no empty ones).
+                    Every scan flags the claims an interviewer will dig into — and the ones you can&apos;t back up yet.
                   </p>
+                  <Link
+                    href="/generate"
+                    className="mt-5 inline-flex items-center gap-1.5 rounded-lg bg-[#F5F3EA] px-4 py-2 text-sm font-semibold text-[#070A12] transition hover:bg-white"
+                  >
+                    Score a repo <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
               )}
 
-              {githubUsername && jobsProfileError && (
-                <div className="flex flex-col items-center rounded-xl border border-dashed border-red-400/25 bg-[#0D111C] px-6 py-16 text-center">
-                  <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#111827]">
-                    <Briefcase className="h-4 w-4 text-red-400" />
-                  </span>
-                  <p className="text-sm font-medium text-red-400">{jobsProfileError}</p>
-                </div>
-              )}
-
-              {githubUsername && !jobsProfileError && jobsProfile === null && (
-                <div className="space-y-8">
-                  {[...Array(3)].map((_, i) => (
-                    <div key={i}>
-                      <div className="mb-3 h-4 w-32 animate-pulse rounded bg-[#1A2235]" />
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="rounded-xl border border-[#1E2A3D] bg-[#0D111C] p-5">
-                          <div className="h-4 w-2/3 animate-pulse rounded bg-[#1A2235]" />
-                          <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[#1A2235]" />
-                          <div className="mt-4 h-3 w-full animate-pulse rounded bg-[#1A2235]" />
-                          <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-[#1A2235]" />
-                        </div>
+              {prepGroups.length > 0 && (
+                <div className="space-y-10">
+                  {prepGroups.map((group) => (
+                    <div key={group.repoUrl}>
+                      <div className="mb-3">
+                        <p className="font-mono text-sm font-medium text-[#F5F3EA]">{group.repoName}</p>
+                        {group.readinessNote && (
+                          <p className="mt-1 text-xs leading-relaxed text-[#687386]">{group.readinessNote}</p>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {group.questions.map((q, i) => (
+                          <InterviewQuestionCard key={i} q={q} />
+                        ))}
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-
-              {githubUsername && jobsProfile !== null && jobsConfirmScreenMode && (
-                <>
-                  {githubReposError && <p className="text-sm text-red-400">{githubReposError}</p>}
-                  {!githubReposError && githubRepos === null && (
-                    <div className="space-y-2">
-                      {[...Array(3)].map((_, i) => (
-                        <div key={i} className="h-[60px] animate-pulse rounded-xl border border-[#1E2A3D] bg-[#090D16]" />
-                      ))}
-                    </div>
-                  )}
-                  {!githubReposError && githubRepos !== null && (
-                    <JobsOnboardingConfirm
-                      mode={jobsConfirmScreenMode}
-                      githubRepos={githubRepos}
-                      initialRepoNames={jobsProfile.repoNames}
-                      onComplete={handleJobsProfileConfirmed}
-                      onCancel={jobsConfirmScreenMode === 'edit' ? cancelEditProjects : undefined}
-                    />
-                  )}
-                </>
-              )}
-
-              {githubUsername && jobsProfile !== null && jobsProfile.onboarded && !jobsConfirmScreenMode && (
-                <>
-                  <div className="mb-6 flex items-center gap-2.5 rounded-lg border border-[#7AA7FF]/15 bg-[#7AA7FF]/[0.04] px-4 py-2.5 text-xs text-[#9AA3B5]">
-                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#7AA7FF]" />
-                    Your top 3 matches are emailed to you every day at 8:00 AM. This page always shows today&apos;s set.
-                  </div>
-
-                  {jobMatchesError && jobMatchGroups !== null && (
-                    <p className="mb-6 text-sm text-red-400">{jobMatchesError}</p>
-                  )}
-
-                  {jobMatchGroups === null && !jobMatchesError && (
-                    <div className="space-y-8">
-                      {[...Array(3)].map((_, i) => (
-                        <div key={i}>
-                          <div className="mb-3 h-4 w-32 animate-pulse rounded bg-[#1A2235]" />
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="rounded-xl border border-[#1E2A3D] bg-[#0D111C] p-5">
-                              <div className="h-4 w-2/3 animate-pulse rounded bg-[#1A2235]" />
-                              <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[#1A2235]" />
-                              <div className="mt-4 h-3 w-full animate-pulse rounded bg-[#1A2235]" />
-                              <div className="mt-2 h-3 w-3/4 animate-pulse rounded bg-[#1A2235]" />
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {jobMatchGroups === null && jobMatchesError && (
-                    <div className="flex flex-col items-center rounded-xl border border-dashed border-red-400/25 bg-[#0D111C] px-6 py-16 text-center">
-                      <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#111827]">
-                        <Briefcase className="h-4 w-4 text-red-400" />
-                      </span>
-                      <p className="text-sm font-medium text-red-400">{jobMatchesError}</p>
-                      <p className="mt-1 max-w-sm text-xs text-[#3D4A60]">Something went wrong loading your matched roles.</p>
-                      <button
-                        type="button"
-                        onClick={() => fetchJobMatches({ refresh: true })}
-                        disabled={jobMatchesRefreshing}
-                        className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-[#1E2A3D] bg-[#0D111C] px-3 py-1.5 text-xs font-semibold text-[#9AA3B5] transition hover:border-[#334155] hover:text-[#F5F3EA] disabled:opacity-50"
-                      >
-                        <RefreshCw className={`h-3.5 w-3.5 ${jobMatchesRefreshing ? 'animate-spin' : ''}`} />
-                        {jobMatchesRefreshing ? 'Refreshing…' : 'Refresh matches'}
-                      </button>
-                    </div>
-                  )}
-
-                  {jobMatchGroups !== null && jobMatchGroups.length === 0 && (
-                    <div className="flex flex-col items-center rounded-xl border border-dashed border-[#1E2A3D] px-6 py-16 text-center">
-                      <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#111827]">
-                        <Briefcase className="h-4 w-4 text-[#3D4A60]" />
-                      </span>
-                      <p className="text-sm font-medium text-[#9AA3B5]">No eligible repos found yet.</p>
-                      <p className="mt-1 max-w-sm text-xs text-[#3D4A60]">
-                        We match against active, non-fork public repos — push something and refresh.
-                      </p>
-                    </div>
-                  )}
-
-                  {jobMatchGroups !== null && jobMatchGroups.length > 0 && (() => {
-                    // Flat list, not grouped by repo (2026-07-20): each
-                    // card's reason text already names the repo it came
-                    // from, so a per-repo section header is redundant —
-                    // just show the (already capped to DISPLAY_TOTAL_CAP,
-                    // one-per-repo) matches themselves.
-                    const flatMatches = jobMatchGroups.flatMap((g) => g.matches)
-                    if (flatMatches.length === 0) {
-                      return (
-                        <div className="flex flex-col items-center rounded-xl border border-dashed border-[#1E2A3D] px-6 py-16 text-center">
-                          <span className="mb-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#111827]">
-                            <Briefcase className="h-4 w-4 text-[#3D4A60]" />
-                          </span>
-                          <p className="text-sm font-medium text-[#9AA3B5]">No strong match yet.</p>
-                          <p className="mt-1 max-w-sm text-xs text-[#3D4A60]">
-                            We only surface roles that genuinely fit — nothing forced to fill a slot.
-                          </p>
-                        </div>
-                      )
-                    }
-                    return (
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {flatMatches.map((m, i) => (
-                          <JobMatchCard key={`${m.title}-${m.company}-${i}`} m={m} />
-                        ))}
-                      </div>
-                    )
-                  })()}
-                </>
               )}
             </div>
           </div>

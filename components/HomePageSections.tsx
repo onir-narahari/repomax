@@ -18,41 +18,41 @@ import {
   testimonialsSectionBorder,
 } from '@/lib/landing-layout'
 
-// ─── Daily job matching section ────────────────────────────────────────────────
+// ─── Interview prep section ───────────────────────────────────────────────────
 
 const BULLETS = [
-  'Matches 3 open roles to your GitHub',
-  'Delivered to your inbox every day at noon',
+  'Turns your repo scan into the questions an interviewer will actually ask',
+  'Flags the claims you can’t back up yet — before someone else does',
 ]
 
-const MATCHES = [
-  { company: 'Vercel', role: 'Frontend Engineer Intern', location: 'Remote · US', score: 94 },
-  { company: 'Datadog', role: 'New Grad Software Engineer', location: 'New York, NY', score: 88 },
-  { company: 'Ramp', role: 'Backend Engineer, New Grad', location: 'New York, NY · Hybrid', score: 82 },
+const QUESTIONS = [
+  { q: 'Walk me through how your matching engine decides which result wins.', repo: 'campus-marketplace', soft: false },
+  { q: 'The README says "real-time" — what makes it real-time, and where’s the bottleneck?', repo: 'job-tracker-api', soft: true },
+  { q: 'How would you test the order book under concurrent writes?', repo: 'exchange-sim', soft: false },
 ]
 
-function TodaysMatchCard() {
+function InterviewPrepCard() {
   return (
     <div className={cn(landingSurface, 'overflow-hidden')}>
       <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-        <span className={cn(landingAccentLabel, 'mb-0')}>Today&apos;s Match</span>
+        <span className={cn(landingAccentLabel, 'mb-0')}>Likely questions</span>
         <span className={cn('font-mono text-[10px] uppercase tracking-[0.12em]', landingTextMuted)}>
-          12:00 PM daily
+          From your scan
         </span>
       </div>
       <div className="divide-y divide-white/[0.08]">
-        {MATCHES.map((m) => (
-          <div key={m.company} className="flex items-center justify-between gap-4 px-5 py-4">
+        {QUESTIONS.map((item) => (
+          <div key={item.q} className="flex items-start justify-between gap-4 px-5 py-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <p className="text-[15px] font-bold text-[#F8FAFC] truncate">{m.company}</p>
-                <span className={landingTag}>{m.location}</span>
+              <p className={cn('text-[13px] leading-relaxed text-[#F8FAFC]')}>{item.q}</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className={landingTag}>{item.repo}</span>
+                {item.soft && (
+                  <span className="font-mono text-[9px] uppercase tracking-widest text-[#F59E0B]">
+                    Can&apos;t prove yet
+                  </span>
+                )}
               </div>
-              <p className={cn('text-[13px] truncate', landingTextSecondary)}>{m.role}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <p className={cn('font-mono text-[9px] uppercase tracking-widest mb-1', landingTextMuted)}>Match</p>
-              <p className="text-[24px] font-bold text-[#EC4899] tabular-nums leading-none">{m.score}</p>
             </div>
           </div>
         ))}
@@ -72,12 +72,12 @@ export default function HomePageSections() {
       <div className={cn('relative', sectionMax, sectionX)}>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div>
-            <p className={sectionLabel}>Daily job matching</p>
+            <p className={sectionLabel}>Interview prep</p>
             <h2
               className="font-bold text-[#F8FAFC] tracking-[-0.03em] leading-[1.1] mb-7 max-w-lg"
               style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)' }}
             >
-              Find roles that are tailored to you.
+              Know what they&apos;ll ask about your project.
             </h2>
             <ul className="space-y-3.5">
               {BULLETS.map((b) => (
@@ -87,10 +87,10 @@ export default function HomePageSections() {
                 </li>
               ))}
             </ul>
-            <HeroGithubCta size="md" className="mt-7" label="Get your matches today" />
+            <HeroGithubCta size="md" className="mt-7" label="Get your prep" />
           </div>
 
-          <TodaysMatchCard />
+          <InterviewPrepCard />
         </div>
       </div>
     </section>
