@@ -75,8 +75,15 @@ export const MissingProofDetectionSchema = z.object({
   readinessNote: z.string().min(1),
 })
 
+export const InterviewQuestionSchema = z.object({
+  question: z.string().min(1),
+  groundedIn: z.string().min(1),
+  whatToCover: z.string().min(1),
+})
+
 export const RepoScoreWithProofSchema = RepoScoreSchema.extend({
   missingProof: MissingProofDetectionSchema.optional(),
+  interviewQuestions: z.array(InterviewQuestionSchema).length(3).optional(),
 })
 
 export const AnalyzeResponseSchema = z.object({
@@ -88,4 +95,5 @@ export const AnalyzeResponseSchema = z.object({
 export type AnalyzeResponseOutput = z.infer<typeof AnalyzeResponseSchema>
 export type ProofClaimOutput = z.infer<typeof ProofClaimSchema>
 export type MissingProofDetectionOutput = z.infer<typeof MissingProofDetectionSchema>
+export type InterviewQuestionOutput = z.infer<typeof InterviewQuestionSchema>
 

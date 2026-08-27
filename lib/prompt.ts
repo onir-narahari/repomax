@@ -1,5 +1,5 @@
 import OpenAI, { APIConnectionTimeoutError } from 'openai'
-import type { RepoContext, RepoScore, MissingProofDetection } from '@/types'
+import type { RepoContext, RepoScore, MissingProofDetection, InterviewQuestion } from '@/types'
 import { normalizeRepoScore, filterRepoAdvice, readmeClaimsShippedProduct } from './repo-score'
 import { AnalyzeResponseSchema, RepoScoreWithProofSchema, type AnalyzeResponseOutput } from './schema'
 
@@ -289,6 +289,22 @@ After scoring, audit the README for feature claims and verify each against the f
 - interviewNote: one sentence on what a technical interviewer would ask about this claim.
 - readinessNote: one sentence on how well this repo can be explained in a technical interview based on the evidence quality.
 
+INTERVIEW QUESTIONS:
+Generate exactly 3 short, direct behavioral interview questions a real interviewer
+would ask about THIS project — grounded only in the file tree, README, dependencies,
+and commit messages given. Write them the way interviewers actually talk: one
+sentence, no preamble, no "given that you built X, could you elaborate on...".
+Use natural phrasing like "Tell me about a time...", "Walk me through...", "Why did
+you...", "What was the hardest part of...".
+- Each question must be answerable ONLY by someone who actually built this repo —
+  no question a candidate could answer without having seen this code.
+- Vary the angle across the 3: one decision-defense (why this stack/approach over an
+  alternative — only if the choice is evidenced), one hardest-part/failure question,
+  one depth-probe tied to a specific claim or file.
+- groundedIn: the exact file, dependency, or README line the question is pulled from.
+- whatToCover: 1 sentence on what a strong answer touches — real specifics from the
+  repo. Never invent metrics, users, or performance numbers not present in evidence.
+
 Call generate_score.`
 
 const SCORE_TOOL: OpenAI.Chat.ChatCompletionTool = {
@@ -298,7 +314,7 @@ const SCORE_TOOL: OpenAI.Chat.ChatCompletionTool = {
     description: 'Generate an evidence-based repo quality score focused on engineering and repo completeness, with missing proof detection',
     parameters: {
       type: 'object',
-      required: ['total', 'label', 'summary', 'categories', 'strengths', 'weaknesses', 'fixes', 'missingProof'],
+      required: ['total', 'label', 'summary', 'categories', 'strengths', 'weaknesses', 'fixes', 'missingProof', 'interviewQuestions'],
       properties: {
         total: { type: 'number', description: 'Sum of all 6 category scores (0–100).' },
         label: { type: 'string', description: 'One of: Recruiter-Ready, Strong Signal, Needs Polish, Weak Signal, Not Ready Yet' },
@@ -427,6 +443,30 @@ const SCORE_TOOL: OpenAI.Chat.ChatCompletionTool = {
             },
           },
         },
+        interviewQuestions: {
+          type: 'array',
+          minItems: 3,
+          maxItems: 3,
+          description: 'Exactly 3 short, direct behavioral interview questions grounded in this specific repo.',
+          items: {
+            type: 'object',
+            required: ['question', 'groundedIn', 'whatToCover'],
+            properties: {
+              question: {
+                type: 'string',
+                description: 'One short, direct interview question, phrased like a real interviewer ("Tell me about...", "Why did you...", "Walk me through...").',
+              },
+              groundedIn: {
+                type: 'string',
+                description: 'The exact file, dependency, or README line this question is pulled from.',
+              },
+              whatToCover: {
+                type: 'string',
+                description: 'One sentence on what a strong answer touches using real specifics from the repo. Never invent metrics or outcomes.',
+              },
+            },
+          },
+        },
       },
     },
   },
@@ -450,15 +490,15 @@ function buildScoreMessage(ctx: RepoContext): string {
   return parts.join('\n')
 }
 
-type RawScoreWithProof = RepoScore & { missingProof?: MissingProofDetection }
+type RawScoreWithProof = RepoScore & { missingProof?: MissingProofDetection; interviewQuestions?: InterviewQuestion[] }
 
 async function generateScore(ctx: RepoContext): Promise<RepoScore | undefined> {
   try {
     const response = await getClient().chat.completions.create({
       model: 'gpt-4o',
       temperature: 0.3,
-      // Raised from 1400 to accommodate missingProof claims array
-      max_tokens: 1800,
+      // Raised from 1400 to accommodate missingProof claims array, then from 1800 to accommodate interviewQuestions
+      max_tokens: 2100,
       messages: [
         { role: 'system', content: SCORE_SYSTEM_PROMPT },
         { role: 'user', content: buildScoreMessage(ctx) },
@@ -477,10 +517,11 @@ async function generateScore(ctx: RepoContext): Promise<RepoScore | undefined> {
       readmeClaimsShipped: readmeClaimsShippedProduct(ctx.readme),
     })
 
-    // Carry missingProof through normalisation (it is not touched by normalizeRepoScore / filterRepoAdvice)
+    // Carry missingProof and interviewQuestions through normalisation (neither is touched by normalizeRepoScore / filterRepoAdvice)
     const withProof = {
       ...filtered,
       missingProof: raw.missingProof,
+      interviewQuestions: raw.interviewQuestions,
     }
 
     const parsed = RepoScoreWithProofSchema.safeParse(withProof)

@@ -67,6 +67,12 @@ export interface MissingProofDetection {
   readinessNote: string
 }
 
+export interface InterviewQuestion {
+  question: string
+  groundedIn: string
+  whatToCover: string
+}
+
 export interface RepoScore {
   total: number
   label: string
@@ -76,6 +82,7 @@ export interface RepoScore {
   weaknesses: string[]
   fixes: string[]
   missingProof?: MissingProofDetection
+  interviewQuestions?: InterviewQuestion[]
 }
 
 export interface AnalyzeResponse {
