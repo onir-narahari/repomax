@@ -1220,7 +1220,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              <OutputTabs data={selected.result} repoUrl={selected.repo_url} isLoading={false} isAuthed />
+              <OutputTabs data={selected.result} repoUrl={selected.repo_url} isLoading={false} />
             </div>
           </div>
         )}

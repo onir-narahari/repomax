@@ -29,7 +29,7 @@ type GeneratorState =
 const LOADING_LABELS = [
   'Reading your repository…',
   'Extracting project signals…',
-  'Writing resume bullets…',
+  'Checking claims against evidence…',
   'Scoring your repo…',
   'Finalizing results…',
 ]
@@ -245,6 +245,16 @@ function GeneratePageContent() {
     void submitUrl(normalizeRepoUrl(repoUrl))
   }
 
+  const handleRescore = () => {
+    if (!submittedUrl) return
+    const normalized = normalizeRepoUrl(submittedUrl)
+    if (hasScoredOnce && !isAuthed) {
+      requireAuth(() => submitUrl(normalized))
+      return
+    }
+    void submitUrl(normalized)
+  }
+
   const handleGithubConnect = async () => {
     setGithubConnectLoading(true)
     posthog.capture('generate_github_connect_clicked')
@@ -390,8 +400,8 @@ function GeneratePageContent() {
       {/* Main content */}
       <div
         className={`relative z-10 mx-auto flex w-full flex-1 flex-col px-6 pb-16 sm:px-8 ${
-          showCompactInput ? 'max-w-6xl lg:flex-row lg:items-start lg:gap-8' : 'max-w-5xl'
-        } ${isIdle ? 'justify-center py-10 sm:py-14' : hasResults ? 'pt-4 sm:pt-6' : 'pt-10 sm:pt-14'}`}
+          showCompactInput ? 'max-w-6xl' : 'max-w-2xl'
+        } ${isIdle ? 'justify-center py-10 sm:py-14' : hasResults ? 'pt-6 sm:pt-10' : 'pt-10 sm:pt-14'}`}
       >
       <div className="min-w-0 flex-1">
         {/* Full idle/error input */}
@@ -474,44 +484,40 @@ function GeneratePageContent() {
         )}
 
         {/* Results */}
+        {showCompactInput && isAuthed && (
+          <Link
+            href="/profile"
+            className="mb-7 inline-flex items-center gap-2 rounded-xl border border-[#242B3A] bg-[#0D111C] px-4 py-2.5 text-sm font-semibold text-[#F5F3EA] transition hover:border-[#334155] hover:bg-[#111827]"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to profile
+          </Link>
+        )}
         <div className="anim-in" style={{ animationDelay: '100ms' }}>
           <OutputTabs
             data={results}
             repoUrl={submittedUrl}
             isLoading={isLoading}
-            isAuthed={isAuthed}
-            onRequireAuth={requireAuth}
+            onRescore={submittedUrl ? handleRescore : undefined}
+            aside={
+              showCompactInput ? (
+                githubUsername ? (
+                  <GitHubRepoPicker
+                    username={githubUsername}
+                    onSelectRepo={handlePickRepo}
+                    excludeUrl={submittedUrl}
+                    title="Score another repo"
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-[#242B3A] bg-[#0D111C] p-5">
+                    <p className="mb-4 text-sm font-semibold text-[#F5F3EA]">Score another repo</p>
+                    {repoInput(true)}
+                  </div>
+                )
+              ) : undefined
+            }
           />
         </div>
       </div>
-
-      {/* Keep scoring — always visible next to the results, not buried below them */}
-      {showCompactInput && (
-        <aside className="mt-6 w-full shrink-0 anim-in lg:sticky lg:top-20 lg:mt-0 lg:w-[300px]">
-          {isAuthed && (
-            <Link
-              href="/profile"
-              className="mb-4 flex items-center gap-1.5 text-sm font-medium text-[#687386] transition hover:text-[#F5F3EA]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Back to profile
-            </Link>
-          )}
-
-          {githubUsername ? (
-            <GitHubRepoPicker
-              username={githubUsername}
-              onSelectRepo={handlePickRepo}
-              excludeUrl={submittedUrl}
-              title="Score another repo"
-            />
-          ) : (
-            <div className="rounded-2xl border border-[#242B3A] bg-[#0D111C] p-5 shadow-[0_20px_48px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)]">
-              <p className="mb-4 text-sm font-semibold text-[#F5F3EA]">Score another repo</p>
-              {repoInput(true)}
-            </div>
-          )}
-        </aside>
-      )}
 
       </div>
 
