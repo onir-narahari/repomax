@@ -13,16 +13,47 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+## How it works
+
+**Interactive scan** (`app/api/analyze/route.ts`):
+
+```
+POST /api/analyze
+  → rate limit per IP (Upstash Redis, sliding window)
+  → Redis cache lookup keyed by repo + HEAD commit SHA  ── hit → return
+  → gather evidence from GitHub in parallel (lib/github.ts)
+  → 2× GPT-4o in parallel with forced tool-call schemas (lib/prompt.ts)
+  → normalize + filter + zod-validate output (lib/repo-score.ts)
+  → respond, then cache + persist in the background
+```
+
+**Push-triggered deep analysis** (`app/api/webhooks/github` → `lib/inngest/functions.ts`):
+
+```
+GitHub push webhook → verify HMAC signature → enqueue Inngest event (202)
+Inngest function, each step checkpointed + retried:
+  1. analyze-diff            compare before..after, categorize changes (lib/code-diff.ts)
+                             → skip if nothing score-relevant changed
+  2. fetch-repo-context      same evidence as the interactive scan
+  3. retrieve-code-evidence  RAG: chunk source, embed, cosine top-k per category (lib/rag.ts)
+  4. generate-analysis       score with retrieved code + diff as extra evidence
+  5. save-results            Redis cache under the new SHA + Supabase
+```
+
+The next interactive scan of that commit is served from cache.
+
 ## Environment variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | Yes | Powers repo scoring and bullet generation |
+| `OPENAI_API_KEY` | Yes | Powers repo scoring, bullet generation and embeddings |
 | `GITHUB_TOKEN` | No | GitHub PAT for higher API rate limits |
-| `UPSTASH_REDIS_REST_URL` | No | Upstash Redis URL for rate limiting |
-| `UPSTASH_REDIS_REST_TOKEN` | No | Upstash Redis token for rate limiting |
+| `UPSTASH_REDIS_REST_URL` | No | Upstash Redis URL for rate limiting + result cache |
+| `UPSTASH_REDIS_REST_TOKEN` | No | Upstash Redis token for rate limiting + result cache |
+| `GITHUB_WEBHOOK_SECRET` | No | Enables the push webhook (`/api/webhooks/github`) |
+| `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` | No | Inngest Cloud keys (not needed with `npx inngest-cli@latest dev`) |
 
-Rate limiting is disabled locally when Upstash vars are unset.
+Rate limiting and caching are disabled locally when Upstash vars are unset.
 
 ## Deploy on Vercel
 
