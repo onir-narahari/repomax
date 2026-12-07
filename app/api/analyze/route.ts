@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { AnalyzeRequestSchema } from '@/lib/schema'
-import { parseRepoUrl, fetchRepoContext } from '@/lib/github'
+import { parseRepoUrl, fetchRepoContext, fetchHeadSha } from '@/lib/github'
 import { generateContent } from '@/lib/prompt'
 import { checkRateLimit } from '@/lib/ratelimit'
+import { analysisCacheKey, getCachedAnalysis, setCachedAnalysis } from '@/lib/analysis-cache'
+import type { AnalyzeResponseOutput } from '@/lib/schema'
 import { getPostHogClient } from '@/lib/posthog-server'
 import { createAdminClient } from '@/lib/supabase-admin'
 import type { AppErrorCode } from '@/types'
@@ -81,20 +83,10 @@ export async function POST(req: NextRequest) {
     UNKNOWN: 500,
   }
 
-  let repoContext
-  try {
-    repoContext = await fetchRepoContext(owner, repo)
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'UNKNOWN'
-    const code: AppErrorCode = GITHUB_CODES.includes(msg as AppErrorCode) ? (msg as AppErrorCode) : 'UNKNOWN'
-    getPostHogClient().capture({ distinctId, event: 'repo_score_failed', properties: { error_code: code, repo_url: repoUrl, fault: ERROR_FAULT[code] } })
-    after(() => getPostHogClient().flush())
-    return errorResponse(code, statusMap[code])
-  }
-
-  try {
-    const result = await generateContent(repoContext, targetRole)
-    const score = (result as { repoScore?: { total?: number; label?: string; summary?: string } }).repoScore
+  // Shared by the cache-hit and fresh paths so every successful scan is
+  // tracked and saved the same way.
+  function recordSuccess(result: AnalyzeResponseOutput, cached: boolean) {
+    const score = result.repoScore
     getPostHogClient().capture({
       distinctId,
       event: 'repo_scored',
@@ -104,6 +96,7 @@ export async function POST(req: NextRequest) {
         repo_name: repo,
         target_role: targetRole ?? null,
         score_total: score?.total ?? null,
+        cached,
       },
     })
     after(async () => {
@@ -117,8 +110,36 @@ export async function POST(req: NextRequest) {
         result,
       })
       if (error) console.error('[RepoMax] repo_scores insert failed:', error)
+      await getPostHogClient().flush()
     })
     return NextResponse.json(result)
+  }
+
+  // Redis cache keyed by HEAD commit SHA: same commit = same analysis, so a
+  // hit skips GitHub fetches and both LLM calls. Fails open (null key) if
+  // GitHub can't give us a SHA.
+  const sha = await fetchHeadSha(owner, repo)
+  const cacheKey = sha ? analysisCacheKey(owner, repo, sha, targetRole) : null
+  if (cacheKey) {
+    const cached = await getCachedAnalysis(cacheKey)
+    if (cached) return recordSuccess(cached, true)
+  }
+
+  let repoContext
+  try {
+    repoContext = await fetchRepoContext(owner, repo)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'UNKNOWN'
+    const code: AppErrorCode = GITHUB_CODES.includes(msg as AppErrorCode) ? (msg as AppErrorCode) : 'UNKNOWN'
+    getPostHogClient().capture({ distinctId, event: 'repo_score_failed', properties: { error_code: code, repo_url: repoUrl, fault: ERROR_FAULT[code] } })
+    after(() => getPostHogClient().flush())
+    return errorResponse(code, statusMap[code])
+  }
+
+  try {
+    const result = await generateContent(repoContext, targetRole)
+    if (cacheKey) after(() => setCachedAnalysis(cacheKey, result))
+    return recordSuccess(result, false)
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'UNKNOWN'
     const code: AppErrorCode = LLM_CODES.includes(msg as AppErrorCode) ? (msg as AppErrorCode) : 'LLM_ERROR'

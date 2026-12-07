@@ -35,11 +35,28 @@ export function parseRepoUrl(url: string): { owner: string; repo: string } {
   return { owner: match[1], repo: match[2] }
 }
 
-async function ghFetch(path: string): Promise<Response> {
+export async function ghFetch(path: string): Promise<Response> {
   return fetch(`${BASE}${path}`, {
     headers: githubHeaders(),
     next: { revalidate: 0 },
   })
+}
+
+/**
+ * Latest commit SHA on the default branch — one cheap call. Used as the
+ * content-addressed cache key: a new push changes the SHA, so cached
+ * analyses invalidate themselves without any explicit purge.
+ * Returns null on any failure so callers can just skip the cache.
+ */
+export async function fetchHeadSha(owner: string, repo: string): Promise<string | null> {
+  try {
+    const res = await ghFetch(`/repos/${owner}/${repo}/commits?per_page=1`)
+    if (!res.ok) return null
+    const data = (await res.json()) as Array<{ sha?: string }>
+    return typeof data[0]?.sha === 'string' ? data[0].sha : null
+  } catch {
+    return null
+  }
 }
 
 async function fetchMetadata(owner: string, repo: string) {

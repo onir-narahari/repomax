@@ -432,7 +432,13 @@ const SCORE_TOOL: OpenAI.Chat.ChatCompletionTool = {
   },
 }
 
-function buildScoreMessage(ctx: RepoContext): string {
+/** Optional extra evidence for the deep (push-triggered) analysis. Absent for normal scans. */
+export interface AnalysisExtras {
+  codeEvidence?: string // RAG-retrieved source excerpts (lib/rag.ts)
+  diffContext?: string // latest push summary + patches (lib/code-diff.ts)
+}
+
+function buildScoreMessage(ctx: RepoContext, extras: AnalysisExtras = {}): string {
   const parts: string[] = []
   parts.push(`Repo: ${ctx.name}`)
   if (ctx.description) parts.push(`Description: ${ctx.description}`)
@@ -446,13 +452,19 @@ function buildScoreMessage(ctx: RepoContext): string {
   parts.push(`Forks: ${ctx.forksCount}`)
   const readmeText = truncateReadme(ctx.readme)
   parts.push(`\nREADME:\n---\n${readmeText}\n---`)
+  if (extras.codeEvidence) {
+    parts.push(`\nSOURCE CODE EXCERPTS (retrieved from the repo; real implementation evidence):\n---\n${extras.codeEvidence}\n---`)
+  }
+  if (extras.diffContext) {
+    parts.push(`\nRECENT CHANGES:\n---\n${extras.diffContext}\n---`)
+  }
   parts.push(`\nScore this repo across all 6 categories based only on the evidence above. Judge repo quality only -- not resume extractability. Audit README claims for missing proof. Call generate_score.`)
   return parts.join('\n')
 }
 
 type RawScoreWithProof = RepoScore & { missingProof?: MissingProofDetection }
 
-async function generateScore(ctx: RepoContext): Promise<RepoScore | undefined> {
+async function generateScore(ctx: RepoContext, extras: AnalysisExtras = {}): Promise<RepoScore | undefined> {
   try {
     const response = await getClient().chat.completions.create({
       model: 'gpt-4o',
@@ -461,7 +473,7 @@ async function generateScore(ctx: RepoContext): Promise<RepoScore | undefined> {
       max_tokens: 1800,
       messages: [
         { role: 'system', content: SCORE_SYSTEM_PROMPT },
-        { role: 'user', content: buildScoreMessage(ctx) },
+        { role: 'user', content: buildScoreMessage(ctx, extras) },
       ],
       tools: [SCORE_TOOL],
       tool_choice: { type: 'function', function: { name: 'generate_score' } },
@@ -499,14 +511,15 @@ async function generateScore(ctx: RepoContext): Promise<RepoScore | undefined> {
 
 export async function generateContent(
   ctx: RepoContext,
-  targetRole?: string
+  targetRole?: string,
+  extras: AnalysisExtras = {}
 ): Promise<AnalyzeResponseOutput> {
   const bulletMsg = buildBulletMessage(ctx, targetRole)
 
   // Run bullets and scoring in parallel
   const [bulletsResult, repoScore] = await Promise.all([
     generateBulletsFirst(bulletMsg),
-    generateScore(ctx),
+    generateScore(ctx, extras),
   ])
 
   const parsed = AnalyzeResponseSchema.safeParse({

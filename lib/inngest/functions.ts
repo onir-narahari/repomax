@@ -1,0 +1,77 @@
+import { inngest } from './client'
+import { fetchRepoContext } from '@/lib/github'
+import { fetchCompareDiff, summarizeDiff, formatDiffForPrompt } from '@/lib/code-diff'
+import { retrieveCodeEvidence } from '@/lib/rag'
+import { generateContent } from '@/lib/prompt'
+import { analysisCacheKey, setCachedAnalysis } from '@/lib/analysis-cache'
+import { createAdminClient } from '@/lib/supabase-admin'
+
+/**
+ * Deep re-analysis of a repo after a push to its default branch.
+ *
+ * Why Inngest: this pipeline makes ~20 GitHub calls, an embeddings call and
+ * two GPT-4o calls — too slow to run inside the webhook request (GitHub
+ * expects a reply within 10s) and too flaky to run without retries. Each
+ * `step.run` is checkpointed: if the LLM step fails, Inngest retries only that
+ * step and reuses the saved outputs of the steps before it.
+ *
+ * Flow: diff the push → skip if nothing score-relevant changed → gather repo
+ * context → RAG over the source → score with code + diff evidence → cache in
+ * Redis under the new commit SHA and save to Supabase.
+ */
+export const deepAnalyzeOnPush = inngest.createFunction(
+  {
+    id: 'deep-analyze-on-push',
+    retries: 3,
+    // One run per repo at a time, so back-to-back pushes don't race each other.
+    concurrency: { limit: 1, key: 'event.data.owner + "/" + event.data.repo' },
+  },
+  { event: 'github/push.received' },
+  async ({ event, step }) => {
+    const { owner, repo, before, after } = event.data
+
+    const diff = await step.run('analyze-diff', async () => {
+      const files = await fetchCompareDiff(owner, repo, before, after)
+      const summary = summarizeDiff(files, before, after)
+      return { summary, prompt: formatDiffForPrompt(summary, files) }
+    })
+
+    if (!diff.summary.meaningful) {
+      return { skipped: true, reason: 'no score-relevant changes', files: diff.summary.totalFiles }
+    }
+
+    const context = await step.run('fetch-repo-context', () => fetchRepoContext(owner, repo))
+
+    const rag = await step.run('retrieve-code-evidence', () =>
+      retrieveCodeEvidence(owner, repo, after, diff.summary.changedSourceFiles)
+    )
+
+    const result = await step.run('generate-analysis', () =>
+      generateContent(context, undefined, { codeEvidence: rag.evidence, diffContext: diff.prompt })
+    )
+
+    await step.run('save-results', async () => {
+      // Same key /api/analyze checks, so the next scan of this commit is instant.
+      await setCachedAnalysis(analysisCacheKey(owner, repo, after), result)
+      const { error } = await createAdminClient().from('repo_scores').insert({
+        user_id: null,
+        repo_url: `https://github.com/${owner}/${repo}`,
+        repo_name: repo,
+        score: result.repoScore?.total ?? null,
+        label: result.repoScore?.label ?? null,
+        summary: result.repoScore?.summary ?? null,
+        result,
+      })
+      if (error) throw new Error(`repo_scores insert failed: ${error.message}`)
+    })
+
+    return {
+      score: result.repoScore?.total ?? null,
+      filesIndexed: rag.filesIndexed,
+      chunksIndexed: rag.chunksIndexed,
+      highlights: diff.summary.highlights,
+    }
+  }
+)
+
+export const functions = [deepAnalyzeOnPush]
