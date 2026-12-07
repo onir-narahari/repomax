@@ -42,6 +42,44 @@ export async function getCachedAnalysis(key: string): Promise<AnalyzeResponseOut
   }
 }
 
+// ---------------------------------------------------------------------------
+// Latest-commit pointer: owner/repo → HEAD SHA
+//
+// Looking up the SHA from GitHub costs a network round trip (~100-300ms),
+// which would dominate an otherwise all-Redis cache hit. So we remember the
+// latest SHA in Redis too:
+//   - the push webhook sets it the moment a push happens (always fresh)
+//   - a scan that had to ask GitHub sets it for a few minutes
+// A repeat scan then needs only Redis reads: pointer → SHA → cached result.
+// ---------------------------------------------------------------------------
+
+const HEAD_TTL_SECONDS = { webhook: 60 * 60, scan: 60 * 5 }
+
+function headKey(owner: string, repo: string): string {
+  return `repomax:head:${owner.toLowerCase()}/${repo.toLowerCase()}`
+}
+
+export async function getHeadSha(owner: string, repo: string): Promise<string | null> {
+  const redis = getRedis()
+  if (!redis) return null
+  try {
+    return (await redis.get<string>(headKey(owner, repo))) ?? null
+  } catch {
+    return null
+  }
+}
+
+/** `source` decides how long we trust the pointer: webhook-fed pointers stay fresh on their own. */
+export async function setHeadSha(owner: string, repo: string, sha: string, source: 'webhook' | 'scan'): Promise<void> {
+  const redis = getRedis()
+  if (!redis) return
+  try {
+    await redis.set(headKey(owner, repo), sha, { ex: HEAD_TTL_SECONDS[source] })
+  } catch (err) {
+    console.error('[RepoMax] head pointer write failed:', err)
+  }
+}
+
 export async function setCachedAnalysis(key: string, value: AnalyzeResponseOutput): Promise<void> {
   const redis = getRedis()
   if (!redis) return

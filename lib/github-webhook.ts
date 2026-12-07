@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-// Pure helpers for the GitHub push webhook (app/api/webhooks/github/route.ts).
+// Pure helpers for the GitHub webhook (app/api/webhooks/github/route.ts).
 
 /**
  * Verifies GitHub's `X-Hub-Signature-256` header: HMAC-SHA256 of the raw
@@ -15,6 +15,15 @@ export function verifyGitHubSignature(rawBody: string, signatureHeader: string |
   return expected.length === received.length && timingSafeEqual(expected, received)
 }
 
+interface RepoPayload {
+  name?: string
+  owner?: { login?: string; name?: string }
+  default_branch?: string
+  private?: boolean
+}
+
+type Parsed<T> = { event: T } | { ignore: string }
+
 export interface PushEvent {
   owner: string
   repo: string
@@ -23,18 +32,11 @@ export interface PushEvent {
 }
 
 /**
- * Extracts what the pipeline needs from a push payload, or returns a reason
- * to ignore it. We only re-analyze pushes to the default branch of public
- * repos (RepoMax only reads public repos) that weren't branch deletions.
+ * Push → re-score. Only pushes to the default branch of public repos
+ * (RepoMax only reads public repos) that aren't branch deletions.
  */
-export function parsePushEvent(payload: unknown): { event: PushEvent } | { ignore: string } {
-  const p = payload as {
-    ref?: string
-    before?: string
-    after?: string
-    deleted?: boolean
-    repository?: { name?: string; owner?: { login?: string; name?: string }; default_branch?: string; private?: boolean }
-  }
+export function parsePushEvent(payload: unknown): Parsed<PushEvent> {
+  const p = payload as { ref?: string; before?: string; after?: string; deleted?: boolean; repository?: RepoPayload }
   const repo = p.repository
   const owner = repo?.owner?.login ?? repo?.owner?.name
   if (!repo?.name || !owner || !p.before || !p.after) return { ignore: 'malformed payload' }
@@ -42,4 +44,33 @@ export function parsePushEvent(payload: unknown): { event: PushEvent } | { ignor
   if (repo.private) return { ignore: 'private repo' }
   if (p.ref !== `refs/heads/${repo.default_branch}`) return { ignore: 'not default branch' }
   return { event: { owner, repo: repo.name, before: p.before, after: p.after } }
+}
+
+export interface PullRequestEvent {
+  owner: string
+  repo: string
+  number: number
+  title: string
+  headSha: string
+}
+
+// opened = new PR, synchronize = new commits pushed to it, reopened = back from closed.
+const PR_ACTIONS = new Set(['opened', 'synchronize', 'reopened', 'ready_for_review'])
+
+/** PR → impact report. Only open, non-draft PRs on public repos. */
+export function parsePullRequestEvent(payload: unknown): Parsed<PullRequestEvent> {
+  const p = payload as {
+    action?: string
+    number?: number
+    pull_request?: { title?: string; draft?: boolean; head?: { sha?: string } }
+    repository?: RepoPayload
+  }
+  const repo = p.repository
+  const owner = repo?.owner?.login
+  const headSha = p.pull_request?.head?.sha
+  if (!repo?.name || !owner || !p.number || !headSha) return { ignore: 'malformed payload' }
+  if (!p.action || !PR_ACTIONS.has(p.action)) return { ignore: `action ${p.action}` }
+  if (p.pull_request?.draft) return { ignore: 'draft PR' }
+  if (repo.private) return { ignore: 'private repo' }
+  return { event: { owner, repo: repo.name, number: p.number, title: p.pull_request?.title ?? '', headSha } }
 }
