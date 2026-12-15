@@ -181,8 +181,8 @@ function ReportView({ row }: { row: ReportRow }) {
         <section>
           <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8B9CC4]">Impacted outside the diff</h2>
           <ul className="mt-3 flex flex-col gap-2">
-            {r.impactedAreas.map((a) => (
-              <li key={a.file} className="rounded-lg border border-white/[0.06] px-4 py-3">
+            {r.impactedAreas.map((a, i) => (
+              <li key={i} className="rounded-lg border border-white/[0.06] px-4 py-3">
                 <p className="font-mono text-sm">{a.file}</p>
                 <p className="mt-1 text-sm text-[#B8C4DC]">{a.reason}</p>
               </li>
@@ -203,8 +203,8 @@ function List({ title, items }: { title: string; items: string[] }) {
     <section>
       <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8B9CC4]">{title}</h2>
       <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-[#B8C4DC]">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+        {items.map((item, i) => (
+          <li key={i}>{item}</li>
         ))}
       </ul>
     </section>

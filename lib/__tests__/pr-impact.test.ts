@@ -64,6 +64,14 @@ describe('moduleName', () => {
 })
 
 describe('groupRelatedFiles', () => {
+  it('does not treat generic file names (route, client...) as a dependency signal', () => {
+    const related = groupRelatedFiles(
+      [match('src/other.ts', 0.9, 'app/api/x/route.ts', 'export const client = createClient(); route()')],
+      ['app/api/x/route.ts', 'lib/inngest/client.ts']
+    )
+    expect(related[0].referencesChangedFile).toBe(false)
+  })
+
   it('groups chunks by file, keeps the best similarity, and records which changes found them', () => {
     const related = groupRelatedFiles(
       [match('src/a.ts', 0.6, 'src/x.ts'), match('src/a.ts', 0.8, 'src/y.ts'), match('src/b.ts', 0.7, 'src/x.ts')],

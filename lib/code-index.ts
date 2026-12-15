@@ -22,6 +22,10 @@ const EMBEDDING_MODEL = 'text-embedding-3-small'
 const EMBED_BATCH = 100 // inputs per embeddings request
 const EMBED_CHAR_LIMIT = 6000 // keeps each input under the 8k-token model limit
 const FETCH_CONCURRENCY = 8
+// Keeps PostgREST requests small: `.in()` filters go in the URL, and each
+// chunk row carries a 1,536-float embedding (~30 KB of JSON).
+const DB_PATH_BATCH = 100
+const DB_INSERT_BATCH = 100
 
 let _client: OpenAI | null = null
 function getClient() {
@@ -107,12 +111,14 @@ export async function fetchIndexedFiles(key: string): Promise<Array<{ path: stri
 }
 
 export async function deleteIndexedFiles(key: string, paths: string[]): Promise<void> {
-  if (paths.length === 0) return
   const db = createAdminClient()
-  const chunks = await db.from('repo_code_chunks').delete().eq('repo', key).in('path', paths)
-  if (chunks.error) throw new Error(`repo_code_chunks delete failed: ${chunks.error.message}`)
-  const files = await db.from('repo_code_files').delete().eq('repo', key).in('path', paths)
-  if (files.error) throw new Error(`repo_code_files delete failed: ${files.error.message}`)
+  for (let i = 0; i < paths.length; i += DB_PATH_BATCH) {
+    const batch = paths.slice(i, i + DB_PATH_BATCH)
+    const chunks = await db.from('repo_code_chunks').delete().eq('repo', key).in('path', batch)
+    if (chunks.error) throw new Error(`repo_code_chunks delete failed: ${chunks.error.message}`)
+    const files = await db.from('repo_code_files').delete().eq('repo', key).in('path', batch)
+    if (files.error) throw new Error(`repo_code_files delete failed: ${files.error.message}`)
+  }
 }
 
 /** File content by blob SHA (content-addressed, so it can't drift from the tree we planned against). */
@@ -169,17 +175,16 @@ export async function indexFileBatch(
   await deleteIndexedFiles(key, files.map((f) => f.path))
   const db = createAdminClient()
 
-  if (chunks.length > 0) {
-    const { error } = await db.from('repo_code_chunks').insert(
-      chunks.map((c, i) => ({
-        repo: key,
-        path: c.path,
-        start_line: c.startLine,
-        end_line: c.endLine,
-        content: c.text,
-        embedding: vectors[i],
-      }))
-    )
+  const rows = chunks.map((c, i) => ({
+    repo: key,
+    path: c.path,
+    start_line: c.startLine,
+    end_line: c.endLine,
+    content: c.text,
+    embedding: vectors[i],
+  }))
+  for (let i = 0; i < rows.length; i += DB_INSERT_BATCH) {
+    const { error } = await db.from('repo_code_chunks').insert(rows.slice(i, i + DB_INSERT_BATCH))
     if (error) throw new Error(`repo_code_chunks insert failed: ${error.message}`)
   }
 

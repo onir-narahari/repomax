@@ -20,6 +20,11 @@ const APP_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tryrepomax.com'
 const prImpactUrl = (owner: string, repo: string, pr: number) =>
   `${APP_URL}/pr-impact?repo=${encodeURIComponent(`${owner}/${repo}`.toLowerCase())}&pr=${pr}`
 
+// Both pipelines write the same per-repo code index, so they share one
+// env-scoped concurrency slot per repo: a push re-index and a PR re-index of
+// the same repo never interleave.
+const REPO_INDEX_LOCK = { limit: 1, key: 'event.data.owner + "/" + event.data.repo', scope: 'env' as const }
+
 // Background pipelines, triggered by the GitHub webhook.
 //
 // Why Inngest: these pipelines make many GitHub calls, embed up to 1,000
@@ -38,7 +43,7 @@ export const deepAnalyzeOnPush = inngest.createFunction(
     id: 'deep-analyze-on-push',
     retries: 3,
     // One run per repo at a time, so back-to-back pushes don't race on the index.
-    concurrency: { limit: 1, key: 'event.data.owner + "/" + event.data.repo' },
+    concurrency: REPO_INDEX_LOCK,
   },
   { event: 'github/push.received' },
   async ({ event, step }) => {
@@ -84,20 +89,26 @@ export const deepAnalyzeOnPush = inngest.createFunction(
 /**
  * PR opened / updated → PR impact report.
  *
- *   fetch PR diff → index the PR's head commit → vector-search for related
+ *   fetch PR diff → index the PR's BASE commit → vector-search for related
  *   code in other files → GPT-4o impact report → save (+ optional comment)
+ *
+ * The index is the base, not the head: the question is "what existing code
+ * could this change break?", and the index is shared with push re-scoring,
+ * so it must keep mirroring the default branch — never one PR's unmerged code.
  */
 export const analyzePullRequest = inngest.createFunction(
   {
     id: 'analyze-pull-request',
     retries: 3,
-    concurrency: { limit: 1, key: 'event.data.owner + "/" + event.data.repo' },
+    concurrency: REPO_INDEX_LOCK,
     // A burst of pushes to a PR branch → analyze only the latest one.
     debounce: { key: 'event.data.owner + "/" + event.data.repo + "#" + event.data.number', period: '1m' },
   },
   { event: 'github/pull_request.received' },
   async ({ event, step }) => {
     const { owner, repo, number, title, headSha } = event.data
+    // Events queued before baseSha existed: fall back to the default branch.
+    const baseRef = event.data.baseSha ?? 'HEAD'
 
     const diff = await step.run('fetch-pr-diff', async () => {
       const files = await fetchPullRequestFiles(owner, repo, number)
@@ -109,7 +120,7 @@ export const analyzePullRequest = inngest.createFunction(
       return { skipped: true, reason: 'no code changes' }
     }
 
-    const index = await indexRepoInSteps(step, owner, repo, headSha)
+    const index = await indexRepoInSteps(step, owner, repo, baseRef)
 
     const related = await step.run('find-related-code', () => findRelatedCode(index.key, diff.files))
 
