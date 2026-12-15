@@ -247,7 +247,7 @@ export async function generateImpactReport(input: {
 // 5. PR comment (optional)
 // ---------------------------------------------------------------------------
 
-export function formatPrComment(report: PrImpactReport, diff: DiffSummary, metrics: ContextMetrics): string {
+export function formatPrComment(report: PrImpactReport, diff: DiffSummary, metrics: ContextMetrics, reportUrl?: string): string {
   const icon = { low: '🟢', medium: '🟡', high: '🔴' }[report.risk]
   const list = (items: string[]) => (items.length ? items.map((i) => `- ${i}`).join('\n') : '- None')
   return [
@@ -257,7 +257,7 @@ export function formatPrComment(report: PrImpactReport, diff: DiffSummary, metri
     `**Possibly affected outside this diff:**\n${list(report.impactedAreas.map((a) => `\`${a.file}\`: ${a.reason}`))}`,
     `**Suggested tests:**\n${list(report.suggestedTests)}`,
     `**Reviewer checklist:**\n${list(report.reviewerChecklist.map((c) => `[ ] ${c}`))}`,
-    `<sub>${diff.totalFiles} files changed (+${diff.additions}/-${diff.deletions}) · context: ${metrics.retrievedTokens.toLocaleString()} tokens vs ${metrics.fullCodebaseTokens.toLocaleString()} for the full codebase (${metrics.reductionPct}% less)</sub>`,
+    `<sub>${diff.totalFiles} files changed (+${diff.additions}/-${diff.deletions}) · context: ${metrics.retrievedTokens.toLocaleString()} tokens vs ${metrics.fullCodebaseTokens.toLocaleString()} for the full codebase (${metrics.reductionPct}% less)${reportUrl ? ` · [full report](${reportUrl})` : ''}</sub>`,
   ].join('\n\n')
 }
 

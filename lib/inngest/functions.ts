@@ -16,6 +16,10 @@ import {
 } from '@/lib/pr-impact'
 import { createAdminClient } from '@/lib/supabase-admin'
 
+const APP_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tryrepomax.com'
+const prImpactUrl = (owner: string, repo: string, pr: number) =>
+  `${APP_URL}/pr-impact?repo=${encodeURIComponent(`${owner}/${repo}`.toLowerCase())}&pr=${pr}`
+
 // Background pipelines, triggered by the GitHub webhook.
 //
 // Why Inngest: these pipelines make many GitHub calls, embed up to 1,000
@@ -138,7 +142,7 @@ export const analyzePullRequest = inngest.createFunction(
 
     // Off by default: commenting on someone else's PR needs a token with access to their repo.
     if (process.env.PR_IMPACT_POST_COMMENTS === 'true') {
-      await step.run('post-comment', () => postPrComment(owner, repo, number, formatPrComment(report, diff.summary, metrics)))
+      await step.run('post-comment', () => postPrComment(owner, repo, number, formatPrComment(report, diff.summary, metrics, prImpactUrl(owner, repo, number))))
     }
 
     return { risk: report.risk, relatedFiles: related.related.length, ...metrics }

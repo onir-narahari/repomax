@@ -111,5 +111,9 @@ describe('formatPrComment', () => {
     expect(out).toContain('🔴 RepoMax PR impact: high risk')
     expect(out).toContain('`src/caller.ts`: calls login()')
     expect(out).toContain('- [ ] Check token refresh')
+    expect(out).not.toContain('full report')
+
+    const linked = formatPrComment(report, diff, { retrievedTokens: 100, fullCodebaseTokens: 1000, reductionPct: 90 }, 'https://x.test/pr-impact?repo=a%2Fb&pr=1')
+    expect(linked).toContain('[full report](https://x.test/pr-impact?repo=a%2Fb&pr=1)')
   })
 })
