@@ -27,20 +27,24 @@ POST /api/analyze
   → respond, then cache + persist in the background
 ```
 
-**Push-triggered deep analysis** (`app/api/webhooks/github` → `lib/inngest/functions.ts`):
+**Code index** (`lib/code-index.ts`, `lib/inngest/index-repo.ts`): source files are chunked,
+embedded (`text-embedding-3-small`) and stored in Postgres with pgvector. Each file is keyed by its
+git blob SHA, so re-indexing after a push only re-embeds files that changed. Indexing runs as
+Inngest steps of 50 files, up to 1,000 files per repo.
+
+**GitHub webhook** (`app/api/webhooks/github`): verifies the HMAC signature, then enqueues an
+Inngest event and returns 202 (GitHub times out deliveries after 10s).
 
 ```
-GitHub push webhook → verify HMAC signature → enqueue Inngest event (202)
-Inngest function, each step checkpointed + retried:
-  1. analyze-diff            compare before..after, categorize changes (lib/code-diff.ts)
-                             → skip if nothing score-relevant changed
-  2. fetch-repo-context      same evidence as the interactive scan
-  3. retrieve-code-evidence  RAG: chunk source, embed, cosine top-k per category (lib/rag.ts)
-  4. generate-analysis       score with retrieved code + diff as extra evidence
-  5. save-results            Redis cache under the new SHA + Supabase
+push to default branch  →  deep-analyze-on-push   (lib/inngest/functions.ts)
+  analyze-diff → index code → fetch context → RAG retrieval → GPT-4o score → Redis + Supabase
+
+pull request opened/updated  →  analyze-pull-request   (PR impact agent, lib/pr-impact.ts)
+  fetch PR diff → index head commit → vector search for related code in OTHER files
+  → GPT-4o impact report (risk, affected files, tests, checklist) → Supabase (+ optional PR comment)
 ```
 
-The next interactive scan of that commit is served from cache.
+Reports: `GET /api/pr-impact?repo=owner/name&pr=12`.
 
 ## Environment variables
 
@@ -50,10 +54,12 @@ The next interactive scan of that commit is served from cache.
 | `GITHUB_TOKEN` | No | GitHub PAT for higher API rate limits |
 | `UPSTASH_REDIS_REST_URL` | No | Upstash Redis URL for rate limiting + result cache |
 | `UPSTASH_REDIS_REST_TOKEN` | No | Upstash Redis token for rate limiting + result cache |
-| `GITHUB_WEBHOOK_SECRET` | No | Enables the push webhook (`/api/webhooks/github`) |
+| `GITHUB_WEBHOOK_SECRET` | No | Enables the webhook (`/api/webhooks/github`) for push + pull_request events |
+| `PR_IMPACT_POST_COMMENTS` | No | `true` to post impact reports as PR comments (needs repo access via `GITHUB_TOKEN`) |
 | `INNGEST_EVENT_KEY` / `INNGEST_SIGNING_KEY` | No | Inngest Cloud keys (not needed with `npx inngest-cli@latest dev`) |
 
-Rate limiting and caching are disabled locally when Upstash vars are unset.
+Rate limiting and caching are disabled locally when Upstash vars are unset. The code index needs
+migration `supabase/migrations/0007_code_index_pr_impact.sql` applied.
 
 ## Deploy on Vercel
 

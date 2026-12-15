@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { parsePushEvent, verifyGitHubSignature } from '../github-webhook'
+import { parsePullRequestEvent, parsePushEvent, verifyGitHubSignature } from '../github-webhook'
 import { analysisCacheKey } from '../analysis-cache'
 
 const SECRET = 'test-secret'
@@ -42,6 +42,28 @@ describe('parsePushEvent', () => {
     expect(parsePushEvent({ ...base, repository: { ...base.repository, private: true } })).toEqual({ ignore: 'private repo' })
     expect(parsePushEvent({ ...base, deleted: true })).toEqual({ ignore: 'branch deleted' })
     expect(parsePushEvent({})).toEqual({ ignore: 'malformed payload' })
+  })
+})
+
+describe('parsePullRequestEvent', () => {
+  const base = {
+    action: 'opened',
+    number: 12,
+    pull_request: { title: 'Add auth', draft: false, head: { sha: 'c'.repeat(40) } },
+    repository: { name: 'todo', owner: { login: 'alice' }, private: false },
+  }
+
+  it('extracts the PR for opened / synchronize / reopened', () => {
+    const expected = { event: { owner: 'alice', repo: 'todo', number: 12, title: 'Add auth', headSha: 'c'.repeat(40) } }
+    expect(parsePullRequestEvent(base)).toEqual(expected)
+    expect(parsePullRequestEvent({ ...base, action: 'synchronize' })).toEqual(expected)
+  })
+
+  it('ignores closed PRs, drafts, private repos and malformed payloads', () => {
+    expect(parsePullRequestEvent({ ...base, action: 'closed' })).toEqual({ ignore: 'action closed' })
+    expect(parsePullRequestEvent({ ...base, pull_request: { ...base.pull_request, draft: true } })).toEqual({ ignore: 'draft PR' })
+    expect(parsePullRequestEvent({ ...base, repository: { ...base.repository, private: true } })).toEqual({ ignore: 'private repo' })
+    expect(parsePullRequestEvent({})).toEqual({ ignore: 'malformed payload' })
   })
 })
 

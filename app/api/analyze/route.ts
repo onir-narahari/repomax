@@ -3,7 +3,7 @@ import { AnalyzeRequestSchema } from '@/lib/schema'
 import { parseRepoUrl, fetchRepoContext, fetchHeadSha } from '@/lib/github'
 import { generateContent } from '@/lib/prompt'
 import { checkRateLimit } from '@/lib/ratelimit'
-import { analysisCacheKey, getCachedAnalysis, setCachedAnalysis } from '@/lib/analysis-cache'
+import { analysisCacheKey, getCachedAnalysis, setCachedAnalysis, getHeadSha, setHeadSha } from '@/lib/analysis-cache'
 import type { AnalyzeResponseOutput } from '@/lib/schema'
 import { getPostHogClient } from '@/lib/posthog-server'
 import { createAdminClient } from '@/lib/supabase-admin'
@@ -116,9 +116,15 @@ export async function POST(req: NextRequest) {
   }
 
   // Redis cache keyed by HEAD commit SHA: same commit = same analysis, so a
-  // hit skips GitHub fetches and both LLM calls. Fails open (null key) if
-  // GitHub can't give us a SHA.
-  const sha = await fetchHeadSha(owner, repo)
+  // hit skips GitHub fetches and both LLM calls. The SHA itself comes from a
+  // Redis pointer when we have one (see lib/analysis-cache.ts), so a repeat
+  // scan is Redis-only. Fails open (no cache) if no SHA can be found.
+  let sha = await getHeadSha(owner, repo)
+  if (!sha) {
+    const fresh = await fetchHeadSha(owner, repo)
+    if (fresh) after(() => setHeadSha(owner, repo, fresh, 'scan'))
+    sha = fresh
+  }
   const cacheKey = sha ? analysisCacheKey(owner, repo, sha, targetRole) : null
   if (cacheKey) {
     const cached = await getCachedAnalysis(cacheKey)
