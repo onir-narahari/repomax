@@ -49,12 +49,12 @@ describe('parsePullRequestEvent', () => {
   const base = {
     action: 'opened',
     number: 12,
-    pull_request: { title: 'Add auth', draft: false, head: { sha: 'c'.repeat(40) } },
-    repository: { name: 'todo', owner: { login: 'alice' }, private: false },
+    pull_request: { title: 'Add auth', draft: false, head: { sha: 'c'.repeat(40) }, base: { sha: 'b'.repeat(40), ref: 'main' } },
+    repository: { name: 'todo', owner: { login: 'alice' }, private: false, default_branch: 'main' },
   }
 
   it('extracts the PR for opened / synchronize / reopened', () => {
-    const expected = { event: { owner: 'alice', repo: 'todo', number: 12, title: 'Add auth', headSha: 'c'.repeat(40) } }
+    const expected = { event: { owner: 'alice', repo: 'todo', number: 12, title: 'Add auth', headSha: 'c'.repeat(40), baseSha: 'b'.repeat(40) } }
     expect(parsePullRequestEvent(base)).toEqual(expected)
     expect(parsePullRequestEvent({ ...base, action: 'synchronize' })).toEqual(expected)
   })
@@ -64,6 +64,11 @@ describe('parsePullRequestEvent', () => {
     expect(parsePullRequestEvent({ ...base, pull_request: { ...base.pull_request, draft: true } })).toEqual({ ignore: 'draft PR' })
     expect(parsePullRequestEvent({ ...base, repository: { ...base.repository, private: true } })).toEqual({ ignore: 'private repo' })
     expect(parsePullRequestEvent({})).toEqual({ ignore: 'malformed payload' })
+  })
+
+  it('only takes PRs into the default branch (the code index mirrors it)', () => {
+    const intoDevelop = { ...base, pull_request: { ...base.pull_request, base: { sha: 'b'.repeat(40), ref: 'develop' } } }
+    expect(parsePullRequestEvent(intoDevelop)).toEqual({ ignore: 'not targeting default branch' })
   })
 })
 

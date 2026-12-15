@@ -52,25 +52,30 @@ export interface PullRequestEvent {
   number: number
   title: string
   headSha: string
+  baseSha: string
 }
 
 // opened = new PR, synchronize = new commits pushed to it, reopened = back from closed.
 const PR_ACTIONS = new Set(['opened', 'synchronize', 'reopened', 'ready_for_review'])
 
-/** PR → impact report. Only open, non-draft PRs on public repos. */
+/** PR → impact report. Only open, non-draft PRs into the default branch of public repos. */
 export function parsePullRequestEvent(payload: unknown): Parsed<PullRequestEvent> {
   const p = payload as {
     action?: string
     number?: number
-    pull_request?: { title?: string; draft?: boolean; head?: { sha?: string } }
+    pull_request?: { title?: string; draft?: boolean; head?: { sha?: string }; base?: { sha?: string; ref?: string } }
     repository?: RepoPayload
   }
   const repo = p.repository
   const owner = repo?.owner?.login
   const headSha = p.pull_request?.head?.sha
-  if (!repo?.name || !owner || !p.number || !headSha) return { ignore: 'malformed payload' }
+  const base = p.pull_request?.base
+  if (!repo?.name || !owner || !p.number || !headSha || !base?.sha) return { ignore: 'malformed payload' }
   if (!p.action || !PR_ACTIONS.has(p.action)) return { ignore: `action ${p.action}` }
   if (p.pull_request?.draft) return { ignore: 'draft PR' }
   if (repo.private) return { ignore: 'private repo' }
-  return { event: { owner, repo: repo.name, number: p.number, title: p.pull_request?.title ?? '', headSha } }
+  // The code index mirrors the default branch (push re-scoring keeps it there).
+  // PRs into other branches would need a different baseline, so they're skipped.
+  if (repo.default_branch && base.ref !== repo.default_branch) return { ignore: 'not targeting default branch' }
+  return { event: { owner, repo: repo.name, number: p.number, title: p.pull_request?.title ?? '', headSha, baseSha: base.sha } }
 }

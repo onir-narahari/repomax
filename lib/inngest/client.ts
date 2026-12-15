@@ -8,7 +8,7 @@ type Events = {
     data: { owner: string; repo: string; before: string; after: string }
   }
   'github/pull_request.received': {
-    data: { owner: string; repo: string; number: number; title: string; headSha: string }
+    data: { owner: string; repo: string; number: number; title: string; headSha: string; baseSha?: string }
   }
 }
 

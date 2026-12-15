@@ -79,6 +79,11 @@ export function moduleName(path: string): string {
   return (base === 'index' || base === '__init__') && parts.length > 1 ? parts[parts.length - 2] : base
 }
 
+const GENERIC_MODULES = new Set([
+  'route', 'page', 'layout', 'client', 'server', 'index', 'main', 'app', 'utils', 'util', 'helpers',
+  'types', 'config', 'constants', 'functions', 'api', 'lib', 'test', 'tests', 'setup', 'readme',
+])
+
 export interface RelatedFile {
   path: string
   similarity: number // best cosine similarity of any of its chunks
@@ -97,7 +102,9 @@ export interface MatchWithSource extends MatchedChunk {
  * flagged and ranked first.
  */
 export function groupRelatedFiles(matches: MatchWithSource[], changedPaths: string[], max = MAX_RELATED_FILES): RelatedFile[] {
-  const modules = changedPaths.map(moduleName).filter((m) => m.length >= 3) // skip 'a', 'db'-style noise
+  // Skip names too short or too generic to signal a real dependency
+  // ('db', 'route', 'client'... appear in half of any codebase).
+  const modules = [...new Set(changedPaths.map(moduleName))].filter((m) => m.length >= 3 && !GENERIC_MODULES.has(m.toLowerCase()))
   const byPath = new Map<string, RelatedFile>()
 
   for (const m of matches) {
