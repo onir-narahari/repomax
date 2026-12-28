@@ -1,4 +1,5 @@
 import { inngest } from './client'
+import { generateCourse } from './generate-course'
 import { indexRepoInSteps } from './index-repo'
 import { fetchRepoContext } from '@/lib/github'
 import { fetchCompareDiff, summarizeDiff, formatDiffForPrompt } from '@/lib/code-diff'
@@ -160,4 +161,4 @@ export const analyzePullRequest = inngest.createFunction(
   }
 )
 
-export const functions = [deepAnalyzeOnPush, analyzePullRequest]
+export const functions = [deepAnalyzeOnPush, analyzePullRequest, generateCourse]

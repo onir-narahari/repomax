@@ -131,6 +131,7 @@ export interface GitHubUserRepo {
   language: string | null
   stars: number
   updatedAt: string
+  pushedAt?: string // last commit pushed
   size: number
   description: string | null
   topics: string[]
