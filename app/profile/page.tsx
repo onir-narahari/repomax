@@ -714,6 +714,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('view')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL isn't known while server rendering
     if (wanted === 'repos' || wanted === 'prep') setView(wanted)
   }, [])
 
@@ -785,6 +786,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (view !== 'jobs' || !githubUsername || jobMatchGroups !== null) return
     if (!jobsProfile?.onboarded) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- marks the fetch as loading
     fetchJobMatches()
   }, [view, githubUsername, jobMatchGroups, jobsProfile, fetchJobMatches])
 
