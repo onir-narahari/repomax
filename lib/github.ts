@@ -59,7 +59,7 @@ export async function fetchHeadSha(owner: string, repo: string): Promise<string 
   }
 }
 
-async function fetchMetadata(owner: string, repo: string) {
+export async function fetchMetadata(owner: string, repo: string) {
   const res = await ghFetch(`/repos/${owner}/${repo}`)
   if (res.status === 404) throw new Error('NOT_FOUND')
   if (res.status === 403) throw new Error('GITHUB_RATE_LIMITED')
@@ -367,6 +367,7 @@ export async function fetchUserRepos(username: string): Promise<GitHubUserRepo[]
     language: string | null
     stargazers_count: number
     updated_at: string
+    pushed_at: string | null
     size: number
     description: string | null
     topics: string[] | null
@@ -381,6 +382,7 @@ export async function fetchUserRepos(username: string): Promise<GitHubUserRepo[]
       language: r.language,
       stars: r.stargazers_count ?? 0,
       updatedAt: r.updated_at,
+      pushedAt: r.pushed_at ?? undefined,
       size: r.size ?? 0,
       description: r.description ?? null,
       topics: r.topics ?? [],

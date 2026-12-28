@@ -9,7 +9,8 @@
     "deploy": "bash scripts/deploy.sh",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "learn": "bash scripts/learn-repo/try.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",

@@ -21,7 +21,7 @@ const table = (name: string) => (db.tables[name] ??= [])
 
 class Query {
   private filters: Array<(r: Row) => boolean> = []
-  private op: 'select' | 'insert' | 'upsert' | 'delete' = 'select'
+  private op: 'select' | 'insert' | 'upsert' | 'update' | 'delete' = 'select'
   private rows: Row[] = []
   private conflict: string[] = []
   private sort: { col: string; asc: boolean } | null = null
@@ -33,8 +33,10 @@ class Query {
   upsert(rows: Row | Row[], opts: { onConflict: string }) {
     this.op = 'upsert'; this.rows = [rows].flat(); this.conflict = opts.onConflict.split(','); return this
   }
+  update(row: Row) { this.op = 'update'; this.rows = [row]; return this }
   delete() { this.op = 'delete'; return this }
   eq(col: string, v: unknown) { this.filters.push((r) => r[col] === v); return this }
+  gte(col: string, v: string) { this.filters.push((r) => String(r[col]) >= v); return this }
   in(col: string, vs: unknown[]) {
     db.maxInList = Math.max(db.maxInList, vs.length)
     this.filters.push((r) => vs.includes(r[col])); return this
@@ -50,9 +52,13 @@ class Query {
       for (const row of this.rows) {
         const full = { created_at: new Date().toISOString(), ...row }
         const i = this.op === 'upsert' ? t.findIndex((r) => this.conflict.every((c) => r[c] === row[c])) : -1
-        if (i >= 0) t[i] = full
+        if (i >= 0) t[i] = { ...t[i], ...row } // like Postgres: columns not given keep their value
         else t.push(full)
       }
+      return { data: null, error: null }
+    }
+    if (this.op === 'update') {
+      db.tables[this.name] = t.map((r) => (this.match(r) ? { ...r, ...this.rows[0] } : r))
       return { data: null, error: null }
     }
     if (this.op === 'delete') {

@@ -122,7 +122,7 @@ export async function deleteIndexedFiles(key: string, paths: string[]): Promise<
 }
 
 /** File content by blob SHA (content-addressed, so it can't drift from the tree we planned against). */
-async function fetchBlob(owner: string, repo: string, sha: string): Promise<string | null> {
+export async function fetchBlob(owner: string, repo: string, sha: string): Promise<string | null> {
   const res = await ghFetch(`/repos/${owner}/${repo}/git/blobs/${sha}`)
   if (!res.ok) return null
   const data = (await res.json()) as { content?: string; encoding?: string }
@@ -142,7 +142,7 @@ export async function embedTexts(texts: string[]): Promise<number[][]> {
 }
 
 /** Runs `fn` over items with at most `limit` in flight — polite to GitHub's API. */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length)
   let next = 0
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {

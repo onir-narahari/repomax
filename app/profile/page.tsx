@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import posthog from 'posthog-js'
-import { Home, Clock, ArrowLeft, ArrowRight, ExternalLink, ChevronRight, Plus, Check, Menu, Briefcase, X, RefreshCw, Mail, Lock } from 'lucide-react'
+import { Home, Clock, ArrowLeft, ArrowRight, ExternalLink, ChevronRight, Plus, Check, Menu, Briefcase, X, RefreshCw, Mail, Lock, GraduationCap } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import Wordmark from '@/components/Wordmark'
 import ProfileButton from '@/components/ProfileButton'
 import OutputTabs from '@/components/OutputTabs'
 import JobsOnboardingConfirm from '@/components/JobsOnboardingConfirm'
+import InterviewPrep, { InterviewPrepTeaser } from '@/components/InterviewPrep'
 import Sparkline from '@/components/Sparkline'
 import { LANGUAGE_COLORS, fmtUpdated } from '@/components/GitHubRepoPicker'
 import type { AnalyzeResponse, GitHubUserRepo } from '@/types'
@@ -17,7 +18,11 @@ import type { User } from '@supabase/supabase-js'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
-type View = 'home' | 'past' | 'detail' | 'repos' | 'jobs'
+type View = 'home' | 'past' | 'detail' | 'repos' | 'prep' | 'jobs'
+
+// Job matching is hidden while Interview Prep is the focus. Set to true to bring
+// back the sidebar tab and Home card (and restore the crons in vercel.json).
+const SHOW_JOBS: boolean = false
 
 type RepoFetchStatus = 'ok' | 'failed'
 
@@ -708,7 +713,8 @@ export default function ProfilePage() {
   }, [])
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('view') === 'repos') setView('repos')
+    const wanted = new URLSearchParams(window.location.search).get('view')
+    if (wanted === 'repos' || wanted === 'prep') setView(wanted)
   }, [])
 
   const username  = user?.user_metadata?.username || user?.email?.split('@')[0] || 'you'
@@ -739,7 +745,7 @@ export default function ProfilePage() {
   // "Analyzing your projects…" work the confirm screen kicks off has as
   // much of a head start as possible (docs/prd-job-matching.md §9).
   useEffect(() => {
-    if (!githubUsername) return
+    if (!SHOW_JOBS || !githubUsername) return
     fetch('/api/jobs/profile')
       .then(async (res) => {
         if (!res.ok) throw new Error()
@@ -813,7 +819,8 @@ export default function ProfilePage() {
     ...(githubUsername
       ? [{ id: 'repos' as View, label: 'My GitHub Repos', Icon: GithubIcon, active: view === 'repos', badge: githubRepos && githubRepos.length > 0 ? githubRepos.length : null }]
       : []),
-    { id: 'jobs', label: 'My Job Postings', Icon: Briefcase, active: view === 'jobs', badge: null },
+    { id: 'prep', label: 'Interview Prep', Icon: GraduationCap, active: view === 'prep', badge: null },
+    ...(SHOW_JOBS ? [{ id: 'jobs' as View, label: 'My Job Postings', Icon: Briefcase, active: view === 'jobs', badge: null }] : []),
   ]
 
   const selectView = (id: View) => {
@@ -916,7 +923,11 @@ export default function ProfilePage() {
                   onScanRepo={scanRepo}
                   onViewAllRepos={() => setView('repos')}
                 />
-                <ApplyJobsSection onViewJobs={() => { posthog.capture('jobs_teaser_view_matches_clicked'); setView('jobs') }} />
+                {SHOW_JOBS ? (
+                  <ApplyJobsSection onViewJobs={() => { posthog.capture('jobs_teaser_view_matches_clicked'); setView('jobs') }} />
+                ) : (
+                  <InterviewPrepTeaser onOpen={() => { posthog.capture('prep_teaser_clicked'); setView('prep') }} />
+                )}
               </div>
 
             </div>
@@ -1003,6 +1014,16 @@ export default function ProfilePage() {
               )}
             </div>
           </div>
+        )}
+
+        {/* ═══ INTERVIEW PREP ═════════════════════════════════════════════════════ */}
+        {view === 'prep' && (
+          <InterviewPrep
+            githubRepos={githubRepos}
+            reposLoading={loading || (!!githubUsername && githubRepos === null && !githubReposError)}
+            reposError={githubReposError}
+            scoredUrls={repoHistories.map((rh) => rh.repoUrl)}
+          />
         )}
 
         {/* ═══ MY JOB POSTINGS ═══════════════════════════════════════════════════ */}
