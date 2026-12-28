@@ -7,6 +7,7 @@ import posthog from 'posthog-js'
 import { ArrowLeft } from 'lucide-react'
 import AuthModal from '@/components/AuthModal'
 import LessonFrame from '@/components/LessonFrame'
+import ProPaywall from '@/components/ProPaywall'
 import type { BuildProgress, Progress } from '@/lib/course-store'
 import type { Lesson } from '@/lib/lesson'
 
@@ -24,7 +25,9 @@ interface ReadyCourse {
 type CourseState = { status: 'loading' | 'signed-out' | 'none' } | { status: 'building'; build?: BuildProgress | null } | { status: 'failed'; error: string } | ReadyCourse
 
 const MESSAGES: Record<string, string> = {
-  DAILY_LIMIT: "You've built 2 new courses in the last 24 hours. Try this one tomorrow. Courses you already have stay open.",
+  FREE_USED: 'Updating a course needs Pro, which isn\'t open yet. This version stays yours.',
+  TRY_TOMORROW: "This didn't work a few times today. Try again tomorrow.",
+  SITE_FULL: "We've hit today's limit for new courses across RepoMax. Try again tomorrow.",
   RATE_LIMITED: 'Too many tries at once. Wait a minute and try again.',
   NOT_FOUND: "We can't find that repo. Check the name, and that it's public.",
   PRIVATE_REPO: 'That repo is private. We can only read public repos.',
@@ -34,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   GITHUB_RATE_LIMITED: 'GitHub is limiting us right now. Try again in a few minutes.',
   GITHUB_ERROR: "GitHub didn't respond. Try again in a minute.",
 }
+const TOMORROW = ['TRY_TOMORROW', 'SITE_FULL'] // trying again today won't help
 const messageFor = (code: string) => MESSAGES[code] ?? "Something went wrong and we couldn't build this course."
 
 const primaryButton =
@@ -185,10 +189,12 @@ export default function LearnPage() {
         </Panel>
       )}
 
-      {state.status === 'failed' && (
-        <Panel title="We couldn't build this course">
+      {state.status === 'failed' && state.error === 'FREE_USED' && <ProPaywall repo={repo} />}
+
+      {state.status === 'failed' && state.error !== 'FREE_USED' && (
+        <Panel title={state.error === 'SITE_FULL' ? 'No more new courses today' : "We couldn't build this course"}>
           <p>{messageFor(state.error)}</p>
-          {state.error !== 'DAILY_LIMIT' && (
+          {!TOMORROW.includes(state.error) && (
             <button type="button" className={primaryButton} onClick={build} disabled={requesting}>{requesting ? 'Starting…' : 'Try again'}</button>
           )}
         </Panel>

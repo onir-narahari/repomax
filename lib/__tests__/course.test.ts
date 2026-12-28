@@ -1,3 +1,4 @@
+import OpenAI from 'openai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './helpers/fake-supabase'
 import {
@@ -10,6 +11,7 @@ import {
   dropWrong,
   numberedSource,
   readAnswer,
+  whenAllowed,
   resolveModule,
   salvageModule,
   tidyPlan,
@@ -237,8 +239,8 @@ describe('course store', () => {
 
 describe('reading the model\'s answer', () => {
   const stream = async function* (parts: string[], seen: { count: number }) {
-    for (const content of parts) { seen.count++; yield { choices: [{ delta: { content } }] } }
-    yield { choices: [] } // the usage chunk at the end
+    for (const content of parts) { seen.count++; yield { type: 'response.output_text.delta', delta: content } }
+    yield { type: 'response.completed' }
   }
 
   it('joins the pieces, including normal spacing', async () => {
@@ -249,5 +251,28 @@ describe('reading the model\'s answer', () => {
     const seen = { count: 0 }
     expect(await readAnswer(stream(['{"a":', ...Array(5000).fill('\t\t  ')], seen))).toBeNull()
     expect(seen.count).toBeLessThan(100)
+  })
+})
+
+describe('waiting for the OpenAI speed limit', () => {
+  const refused = (code: string) => new OpenAI.RateLimitError(429, { code, message: code }, code, new Headers())
+
+  it('tries again when too many tokens were used this minute', async () => {
+    // The second one is how a refusal looks when it arrives inside the stream: no status.
+    const inStream = new OpenAI.APIError(undefined, { code: 'rate_limit_exceeded' }, 'Rate limit reached', undefined)
+    const call = vi.fn().mockRejectedValueOnce(refused('rate_limit_exceeded')).mockRejectedValueOnce(inStream).mockResolvedValue('answer')
+    expect(await whenAllowed(call, new AbortController().signal, 1)).toBe('answer')
+    expect(call).toHaveBeenCalledTimes(3)
+  })
+
+  it('fails straight away when the account is out of credits', async () => {
+    const call = vi.fn().mockRejectedValue(refused('insufficient_quota'))
+    await expect(whenAllowed(call, new AbortController().signal, 1)).rejects.toThrow('insufficient_quota')
+    expect(call).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops waiting when the time for the call is up', async () => {
+    const call = vi.fn().mockRejectedValue(refused('rate_limit_exceeded'))
+    await expect(whenAllowed(call, AbortSignal.timeout(30), 5)).rejects.toThrow('429')
   })
 })

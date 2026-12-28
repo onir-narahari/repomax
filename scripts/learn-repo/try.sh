@@ -2,7 +2,7 @@
 # Generate a course for any public GitHub repo and open it in the browser.
 #
 #   npm run learn owner/repo
-#   COURSE_MODEL=gpt-4o npm run learn owner/repo    # try another model
+#   COURSE_MODEL=gpt-6.2-sol npm run learn owner/repo    # try another model
 #
 # Uses OPENAI_API_KEY and GITHUB_TOKEN from .env.local and costs real OpenAI
 # credit. Doesn't touch the database. Results are kept in ~/Desktop/learn-your-repo.

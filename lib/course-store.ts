@@ -84,38 +84,63 @@ export async function reportBuild(owner: string, repo: string, sha: string, buil
 }
 
 // ---------------------------------------------------------------------------
-// Daily limit
+// Limits on new courses. Opening one that's already built is always free.
 // ---------------------------------------------------------------------------
 
-export const DAILY_COURSES = 2
+export const FREE_COURSES = 1 // per student, ever
+export const DAILY_TRIES = 3 // per student, counting builds that failed and were given back
+/** New courses a day across the whole site, so there's a ceiling on what OpenAI can cost us. */
+export const siteDailyCourses = () => {
+  const set = Number(process.env.COURSE_DAILY_CAP || NaN)
+  return Number.isInteger(set) && set >= 0 ? set : 20
+}
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/**
- * Takes one of the student's new courses for the last 24 hours, or returns null
- * when they're used up. Writes first and counts after, so two clicks at once
- * can't both slip through.
- */
-export async function claimDailyCourse(userId: string, owner: string, repo: string, sha: string): Promise<string | null> {
+export type LimitCode = 'FREE_USED' | 'TRY_TOMORROW' | 'SITE_FULL'
+interface CourseRequest { id: string; created_at: string; refunded: boolean }
+
+/** Is this request among the first `limit`? Goes by order, so two clicks at once let one through, not none. */
+const within = (rows: CourseRequest[], id: string, limit: number) =>
+  [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).findIndex((r) => r.id === id) < limit
+
+/** Uses up one new course, or says which limit is in the way. Writes first and counts after, so clicks at the same moment see each other. */
+export async function claimCourse(userId: string, owner: string, repo: string, sha: string): Promise<{ id: string } | { refused: LimitCode }> {
   const requests = () => createAdminClient().from('course_requests')
   const id = randomUUID()
-  const { error } = await requests().insert({ id, user_id: userId, repo: repoKey(owner, repo), commit_sha: sha, created_at: new Date().toISOString() })
+  const { error } = await requests().insert({ id, user_id: userId, repo: repoKey(owner, repo), commit_sha: sha, refunded: false, created_at: new Date().toISOString() })
   if (error) throw new Error(`course_requests write failed: ${error.message}`)
-  const { data, error: readError } = await requests().select('id').eq('user_id', userId).gte('created_at', new Date(Date.now() - DAY_MS).toISOString())
-  if (readError) throw new Error(`course_requests read failed: ${readError.message}`)
-  if ((data ?? []).length <= DAILY_COURSES) return id
-  await refundDailyCourse(id)
-  return null
+
+  const dayAgo = new Date(Date.now() - DAY_MS).toISOString()
+  const [mine, today] = await Promise.all([
+    requests().select('id, created_at, refunded').eq('user_id', userId),
+    requests().select('id, created_at, refunded').gte('created_at', dayAgo),
+  ])
+  const readError = mine.error ?? today.error
+  if (readError) {
+    await cancelClaim(id)
+    throw new Error(`course_requests read failed: ${readError.message}`)
+  }
+  const own = (mine.data ?? []) as CourseRequest[]
+  const refused: LimitCode | null =
+    !within(own.filter((r) => !r.refunded), id, FREE_COURSES) ? 'FREE_USED'
+    : !within(own.filter((r) => Date.parse(r.created_at) >= Date.parse(dayAgo)), id, DAILY_TRIES) ? 'TRY_TOMORROW'
+    : !within((today.data ?? []) as CourseRequest[], id, siteDailyCourses()) ? 'SITE_FULL'
+    : null
+  if (!refused) return { id }
+  await cancelClaim(id)
+  return { refused }
 }
 
-export async function refundDailyCourse(id: string): Promise<void> {
+/** For a request that never started a build, so it cost nothing. */
+export async function cancelClaim(id: string): Promise<void> {
   const { error } = await createAdminClient().from('course_requests').delete().eq('id', id)
   if (error) throw new Error(`course_requests delete failed: ${error.message}`)
 }
 
-/** Gives the course back to whoever asked for it, when the failure was ours and not the repo's. */
+/** Gives the free course back when a build fails. The row stays: the build still cost money, so it counts towards the daily limits. */
 export async function refundFailedCourse(owner: string, repo: string, sha: string): Promise<void> {
-  const { error } = await createAdminClient().from('course_requests').delete().eq('repo', repoKey(owner, repo)).eq('commit_sha', sha)
-  if (error) throw new Error(`course_requests delete failed: ${error.message}`)
+  const { error } = await createAdminClient().from('course_requests').update({ refunded: true }).eq('repo', repoKey(owner, repo)).eq('commit_sha', sha)
+  if (error) throw new Error(`course_requests update failed: ${error.message}`)
 }
 
 // ---------------------------------------------------------------------------

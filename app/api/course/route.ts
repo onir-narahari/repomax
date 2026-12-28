@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { AnalyzeRequestSchema } from '@/lib/schema'
-import { addUserCourse, claimDailyCourse, courseId, getCourse, getProgress, isBuilding, refundDailyCourse, saveCourse } from '@/lib/course-store'
+import { addUserCourse, cancelClaim, claimCourse, courseId, getCourse, getProgress, isBuilding, saveCourse } from '@/lib/course-store'
 import { fetchHeadSha, fetchMetadata, parseRepoUrl } from '@/lib/github'
 import { inngest } from '@/lib/inngest/client'
 import { toLesson } from '@/lib/lesson'
@@ -29,7 +29,7 @@ const CourseRequestSchema = AnalyzeRequestSchema.pick({ repoUrl: true }).extend(
 // Makes sure the repo has a course: 200 when there already is one, 202 when
 // it's being generated. An existing course is reused even if the repo has newer
 // commits, unless `update` is set. Signed-in users only, and new courses are
-// limited per day: each one costs dozens of AI calls.
+// limited (see course-store): each one costs dozens of AI calls.
 export async function POST(req: NextRequest) {
   const user = await signedInUser()
   if (!user) return fail('NOT_SIGNED_IN', 401)
@@ -59,15 +59,15 @@ export async function POST(req: NextRequest) {
     if (!sha) return fail('GITHUB_ERROR', 502)
     if ((await getCourse(owner, repo, { sha }))?.status === 'ready') return await found('ready')
 
-    const claim = await claimDailyCourse(user.id, owner, repo, sha)
-    if (!claim) return fail('DAILY_LIMIT', 429)
+    const claim = await claimCourse(user.id, owner, repo, sha)
+    if ('refused' in claim) return fail(claim.refused, 429)
 
     await saveCourse(owner, repo, sha, { status: 'generating' })
     try {
       await inngest.send({ name: 'course/requested', data: { owner, repo, sha } })
     } catch (err) {
       await saveCourse(owner, repo, sha, { status: 'failed', error: 'QUEUE_ERROR' })
-      await refundDailyCourse(claim) // nothing was generated
+      await cancelClaim(claim.id) // nothing was generated
       throw err
     }
     return await found('building')

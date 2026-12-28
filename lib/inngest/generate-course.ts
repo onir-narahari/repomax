@@ -13,6 +13,7 @@ import {
   outlineCourse,
   pickFiles,
   planCourse,
+  projectText,
   readableFiles,
   reviewModule,
   resolveModule,
@@ -53,8 +54,8 @@ export const generateCourse = inngest.createFunction(
       const { owner, repo, sha } = event.data.event.data
       console.error('[RepoMax] course generation failed:', `${owner}/${repo}@${sha}`, error.message)
       await saveCourse(owner, repo, sha, { status: 'failed', error: /^[A-Z_]+$/.test(error.message) ? error.message : 'COURSE_FAILED' })
-      // OpenAI errors start with their status: out of credits, rate limited or down.
-      if (/^(401|429|5\d\d)\b/.test(error.message)) await refundFailedCourse(owner, repo, sha)
+      // Students get one free course, so a build that failed must not use it up.
+      await refundFailedCourse(owner, repo, sha)
     },
   },
   { event: 'course/requested' },
@@ -86,15 +87,16 @@ export const generateCourse = inngest.createFunction(
       return loaded
     })
     if (Object.keys(sources).length === 0) throw new Error('GITHUB_ERROR')
+    const project = projectText(about, sources, allPaths)
 
     const notes = await step.run('study', async () => {
-      const notes = await studyRepo(about, sources, allPaths)
+      const notes = await studyRepo(project, sources)
       await report(28, 'Choosing what to teach')
       return notes
     })
 
     const outline = await step.run('outline', async () => {
-      const outline = await outlineCourse(about, notes, sources)
+      const outline = await outlineCourse(project, notes, sources)
       await report(42, `Planning ${outline.modules.length} lessons`)
       return outline
     })
@@ -103,7 +105,7 @@ export const generateCourse = inngest.createFunction(
     let lastPlan: { previous: CoursePlan; errors: string[] } | undefined
     for (let attempt = 1; attempt <= MAX_ATTEMPTS && !course; attempt++) {
       const { draft, errors } = await step.run(`plan-${attempt}`, async () => {
-        const draft = await (lastPlan ? planCourse(about, notes, sources, lastPlan) : detailCourse(about, notes, sources, outline))
+        const draft = await (lastPlan ? planCourse(project, notes, sources, lastPlan) : detailCourse(project, notes, sources, outline))
         const errors = checkPlan(draft, sources, notes)
         if (errors.length === 0) await report(52, `Writing ${draft.modules.length} lessons`)
         return { draft, errors }
@@ -115,7 +117,7 @@ export const generateCourse = inngest.createFunction(
     const plan = course
 
     // All lessons at once: the wait is the slowest lesson, not the sum of them.
-    // That's up to six ~30k-token calls together, so the OpenAI key needs a limit well above 200k tokens a minute.
+    // That's up to six ~60k-token calls together (reused text counts too), so the OpenAI key needs a limit well above 400k tokens a minute.
     const drafted = new Set<number>()
     const checked = new Set<number>()
     const reportLessons = (wrote: number, done: number) => {
@@ -136,7 +138,7 @@ export const generateCourse = inngest.createFunction(
       for (let attempt = 1; attempt <= tries && !written; attempt++) {
         const result = await step.run(`write-${i + 1}-${attempt}`, async () => {
           const from = moduleSource(about, brief, sources, allPaths)
-          const draft = last?.wrong ? await fixModule(about, plan, i, from, last.previous, last.wrong) : await writeModule(about, plan, i, from, last)
+          const draft = last?.wrong ? await fixModule(project, plan, i, from, last.previous, last.wrong) : await writeModule(project, plan, i, from, last)
           const { errors, badCards, badQuestions, fixable } = checkModule(draft, brief, from)
           await reportLessons(new Set([...drafted, i]).size, checked.size)
           const usable = errors.length === 0 ? draft : attempt === tries ? salvageModule(draft, brief, from) : null
@@ -159,7 +161,7 @@ export const generateCourse = inngest.createFunction(
 
         // The format is right; now check that what it teaches is true.
         const review = await step.run(`review-${i + 1}-${attempt}`, async () => {
-          const review = await reviewModule(about, candidate, brief, sources, changed)
+          const review = await reviewModule(project, candidate, brief, sources, changed)
           if (review.errors.length === 0) await reportLessons(drafted.size, checked.size + 1)
           return review
         })

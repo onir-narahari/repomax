@@ -31,16 +31,27 @@ describe.skipIf(!REPO)('course generator, live (real GitHub + OpenAI)', () => {
     const { generateCourse } = await import('@/lib/inngest/generate-course')
     // Count tokens, to know what one course costs.
     const { default: OpenAI } = await import('openai')
-    const tokens = { calls: 0, input: 0, output: 0 }
-    const create = OpenAI.Chat.Completions.prototype.create as (...args: unknown[]) => Promise<AsyncIterable<{ usage?: { prompt_tokens: number; completion_tokens: number } | null }>>
-    vi.spyOn(OpenAI.Chat.Completions.prototype, 'create').mockImplementation(async function (this: unknown, ...args: unknown[]) {
+    type Usage = { input_tokens: number; output_tokens: number; input_tokens_details: { cached_tokens: number; cache_write_tokens?: number } }
+    const DOLLARS: Record<string, number[]> = { 'gpt-6.1-terra': [1, 0.05, 1.25, 5], 'gpt-6-luna': [0.1, 0.01, 0.125, 0.5] } // per million: new, reused, saved, written
+    const tokens = { calls: 0, input: 0, reused: 0, saved: 0, output: 0, dollars: 0 }
+    const create = OpenAI.Responses.prototype.create as (...args: unknown[]) => Promise<AsyncIterable<{ type: string; response?: { usage?: Usage } }>>
+    vi.spyOn(OpenAI.Responses.prototype, 'create').mockImplementation(async function (this: unknown, ...args: unknown[]) {
       const res = await create.apply(this, args)
+      const price = DOLLARS[(args[0] as { model: string }).model] ?? [0, 0, 0, 0]
       tokens.calls++
       return (async function* () {
-        for await (const chunk of res) {
-          tokens.input += chunk.usage?.prompt_tokens ?? 0
-          tokens.output += chunk.usage?.completion_tokens ?? 0
-          yield chunk
+        for await (const event of res) {
+          const u = event.response?.usage
+          if (u) {
+            const reused = u.input_tokens_details.cached_tokens
+            const saved = u.input_tokens_details.cache_write_tokens ?? 0
+            tokens.input += u.input_tokens
+            tokens.reused += reused
+            tokens.saved += saved
+            tokens.output += u.output_tokens
+            tokens.dollars += ((u.input_tokens - reused - saved) * price[0] + reused * price[1] + saved * price[2] + u.output_tokens * price[3]) / 1e6
+          }
+          yield event
         }
       })()
     } as never)

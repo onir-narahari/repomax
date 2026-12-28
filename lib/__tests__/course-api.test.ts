@@ -26,6 +26,7 @@ import { reportBuild, saveCourse } from '@/lib/course-store'
 const request = (path: string, method = 'GET', body?: unknown) => new NextRequest(`http://test${path}`, { method, body: body ? JSON.stringify(body) : undefined })
 const ask = async (repo: string, update?: boolean) => {
   const res = await POST(request('/api/course', 'POST', { repoUrl: `https://github.com/${repo}`, update }))
+  await new Promise((r) => setTimeout(r, 2)) // the limits go by time, and real requests aren't in the same millisecond
   return { code: res.status, ...(await res.json()) }
 }
 const read = async (repo: string) => (await GET(request(`/api/course?repo=${repo}`))).json()
@@ -78,16 +79,49 @@ describe('course API', () => {
     expect(db.tables.repo_courses[0].build).toBeNull()
   })
 
-  it('stops at 2 new courses a day per student', async () => {
+  const daysPass = () => { for (const r of db.tables.course_requests) r.created_at = new Date(Date.now() - 25 * 3_600_000).toISOString() }
+
+  it('gives each student one new course, ever', async () => {
     await ask('sam/a')
-    await ask('sam/b')
-    expect(await ask('sam/c')).toEqual({ code: 429, error: 'DAILY_LIMIT' })
-    expect(mocks.send).toHaveBeenCalledTimes(2)
-    expect(await read('sam/c')).toEqual({ status: 'none' })
+    expect(await ask('sam/b')).toEqual({ code: 429, error: 'FREE_USED' })
+    expect(await read('sam/b')).toEqual({ status: 'none' })
+    daysPass()
+    expect(await ask('sam/b')).toEqual({ code: 429, error: 'FREE_USED' })
+    expect(mocks.send).toHaveBeenCalledTimes(1)
+
     mocks.user = { id: 'kim' }
-    expect((await ask('sam/c')).code).toBe(202)
+    expect((await ask('sam/b')).code).toBe(202)
+    await saveCourse('sam', 'b', 'sha1', { status: 'ready', course: sampleCourse() })
     mocks.user = { id: 'sam' }
-    for (const r of db.tables.course_requests) r.created_at = new Date(Date.now() - 25 * 3_600_000).toISOString()
+    expect((await ask('sam/b')).code).toBe(200) // already built, so it's free to open
+  })
+
+  it('lets exactly one through when two are asked for at the same moment', async () => {
+    const codes = (await Promise.all([ask('sam/a'), ask('sam/b')])).map((r) => r.code)
+    expect(codes.sort()).toEqual([202, 429])
+  })
+
+  it('caps new courses a day across the site, and frees up the next day', async () => {
+    vi.stubEnv('COURSE_DAILY_CAP', '2')
+    try {
+      for (const id of ['u1', 'u2']) { mocks.user = { id }; expect((await ask(`${id}/a`)).code).toBe(202) }
+      mocks.user = { id: 'u3' }
+      expect(await ask('u3/a')).toEqual({ code: 429, error: 'SITE_FULL' })
+      daysPass()
+      expect((await ask('u3/a')).code).toBe(202)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('gives the course back when a build fails, but only a few times a day', async () => {
+    const { refundFailedCourse } = await import('@/lib/course-store')
+    for (const repo of ['a', 'b', 'c']) {
+      expect((await ask(`sam/${repo}`)).code).toBe(202)
+      await refundFailedCourse('sam', repo, 'sha1')
+    }
+    expect(await ask('sam/d')).toEqual({ code: 429, error: 'TRY_TOMORROW' })
+    daysPass()
     expect((await ask('sam/d')).code).toBe(202)
   })
 
@@ -96,14 +130,6 @@ describe('course API', () => {
     expect((await ask('sam/recipes')).code).toBe(500)
     expect(db.tables.course_requests).toHaveLength(0)
     expect(await read('sam/recipes')).toEqual({ status: 'failed', error: 'QUEUE_ERROR' })
-  })
-
-  it('gives the course back when OpenAI was the problem, not the repo', async () => {
-    const { refundFailedCourse } = await import('@/lib/course-store')
-    await ask('Sam/Recipes')
-    await ask('sam/other')
-    await refundFailedCourse('Sam', 'Recipes', 'sha1')
-    expect(db.tables.course_requests.map((r) => r.repo)).toEqual(['sam/other'])
   })
 
   it('refuses private repos without using up the limit', async () => {

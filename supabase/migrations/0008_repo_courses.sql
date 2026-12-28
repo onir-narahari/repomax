@@ -37,15 +37,17 @@ create table if not exists user_courses (
 
 alter table user_courses enable row level security;
 
--- One row per course a student asked us to generate: the daily limit counts these.
+-- One row per course a student asked us to generate: the limits count these.
 create table if not exists course_requests (
   id          uuid primary key,
   user_id     uuid not null references auth.users (id) on delete cascade,
   repo        text not null,
   commit_sha  text not null,
+  refunded    boolean not null default false,  -- the build failed: gives the free course back, still counts for the day
   created_at  timestamptz not null default now()
 );
 
 create index if not exists course_requests_user_idx on course_requests (user_id, created_at desc);
+create index if not exists course_requests_day_idx on course_requests (created_at desc);
 
 alter table course_requests enable row level security;
