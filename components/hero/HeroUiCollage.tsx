@@ -12,19 +12,19 @@ type Fragment = {
 
 const FRAGMENTS: Fragment[] = [
   // Large ghost score numbers — atmospheric depth
-  { text: '88', top: '4%', left: '3%', size: '10rem', opacity: 0.05, rotate: -6, color: '#F8FAFC', weight: 700 },
-  { text: '74', top: '58%', left: '89%', size: '8rem', opacity: 0.045, rotate: 5, color: '#F8FAFC', weight: 700 },
-  { text: '42', top: '80%', left: '6%', size: '6.5rem', opacity: 0.045, rotate: -4, color: '#F8FAFC', weight: 700 },
-  { text: '91', top: '2%', left: '82%', size: '7rem', opacity: 0.04, rotate: 4, color: '#F8FAFC', weight: 700 },
+  { text: '88', top: '4%', left: '3%', size: '10rem', opacity: 0.05, rotate: -6, color: '#17141F', weight: 700 },
+  { text: '74', top: '58%', left: '89%', size: '8rem', opacity: 0.045, rotate: 5, color: '#17141F', weight: 700 },
+  { text: '42', top: '80%', left: '6%', size: '6.5rem', opacity: 0.045, rotate: -4, color: '#17141F', weight: 700 },
+  { text: '91', top: '2%', left: '82%', size: '7rem', opacity: 0.04, rotate: 4, color: '#17141F', weight: 700 },
 
   // Match / score labels
   { text: "TODAY'S MATCH", top: '10%', left: '24%', size: '11px', opacity: 0.11, rotate: -3, mono: true },
-  { text: 'MATCH 88', top: '16%', left: '70%', size: '12px', opacity: 0.1, rotate: 4, mono: true, color: '#EC4899' },
-  { text: 'MATCH 94', top: '72%', left: '46%', size: '12px', opacity: 0.09, rotate: -2, mono: true, color: '#EC4899' },
+  { text: 'MATCH 88', top: '16%', left: '70%', size: '12px', opacity: 0.1, rotate: 4, mono: true, color: '#6B3FE6' },
+  { text: 'MATCH 94', top: '72%', left: '46%', size: '12px', opacity: 0.09, rotate: -2, mono: true, color: '#6B3FE6' },
   { text: 'SCORE 74', top: '44%', left: '8%', size: '12px', opacity: 0.1, rotate: 2, mono: true },
-  { text: 'STRONG · 91', top: '25%', left: '46%', size: '11px', opacity: 0.09, rotate: -2, mono: true, color: '#34d399' },
+  { text: 'STRONG · 91', top: '25%', left: '46%', size: '11px', opacity: 0.09, rotate: -2, mono: true, color: '#047857' },
   { text: '3 MATCHED · DAILY', top: '86%', left: '58%', size: '11px', opacity: 0.1, rotate: 3, mono: true },
-  { text: 'GAPS FLAGGED · 3', top: '34%', left: '80%', size: '11px', opacity: 0.09, rotate: -3, mono: true, color: '#f87171' },
+  { text: 'GAPS FLAGGED · 3', top: '34%', left: '80%', size: '11px', opacity: 0.09, rotate: -3, mono: true, color: '#B91C1C' },
   { text: 'REPO SCORE', top: '92%', left: '20%', size: '11px', opacity: 0.09, rotate: 2, mono: true },
   { text: '12:00 PM DAILY', top: '6%', left: '52%', size: '10px', opacity: 0.09, rotate: -1, mono: true },
   { text: 'IN REVIEW', top: '64%', left: '4%', size: '10px', opacity: 0.08, rotate: 2, mono: true },
@@ -60,7 +60,7 @@ export default function HeroUiCollage() {
             fontSize: f.size,
             opacity: f.opacity,
             transform: `rotate(${f.rotate}deg)`,
-            color: f.color ?? '#F8FAFC',
+            color: f.color ?? '#17141F',
             fontWeight: f.weight ?? 600,
           }}
         >

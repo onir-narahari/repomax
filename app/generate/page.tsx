@@ -66,7 +66,7 @@ function LoadingLabel() {
     return () => clearInterval(id)
   }, [])
   return (
-    <p key={i} className="loading-label text-center text-sm text-[#687386]" aria-live="polite">
+    <p key={i} className="loading-label text-center text-sm text-dash-muted" aria-live="polite">
       {LOADING_LABELS[i]}
     </p>
   )
@@ -306,7 +306,7 @@ function GeneratePageContent() {
             autoCorrect="off"
             spellCheck={false}
             inputMode="url"
-            className={`w-full rounded-xl border border-[#242B3A] bg-[#090D16] font-mono text-sm text-[#F5F3EA] placeholder:font-sans placeholder:text-[#687386] transition focus:border-[#334155] focus:outline-none focus:ring-2 focus:ring-[#7AA7FF]/15 disabled:opacity-50 ${
+            className={`w-full rounded-xl border border-dash-line bg-dash-surface font-mono text-sm text-dash-text placeholder:font-sans placeholder:text-dash-muted transition focus:border-dash-control focus:outline-none focus:ring-2 focus:ring-dash-accent/15 disabled:opacity-50 ${
               compact ? 'px-3 py-2' : 'px-4 py-3.5'
             }`}
           />
@@ -316,8 +316,8 @@ function GeneratePageContent() {
           disabled={isLoading}
           className={
             compact
-              ? 'shrink-0 rounded-xl border border-[#242B3A] bg-[#111827] px-4 py-2 text-sm font-semibold text-[#F5F3EA] transition hover:border-[#334155] hover:text-white focus:outline-none focus:ring-2 focus:ring-[#7AA7FF]/25 disabled:cursor-not-allowed disabled:opacity-50 sm:whitespace-nowrap'
-              : 'shrink-0 rounded-xl bg-[#F5F3EA] px-7 py-3.5 text-sm font-semibold text-[#070A12] transition hover:bg-[#E7E2D7] focus:outline-none focus:ring-2 focus:ring-[#7AA7FF]/25 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[168px]'
+              ? 'shrink-0 rounded-xl border border-dash-line bg-dash-hover px-4 py-2 text-sm font-semibold text-dash-text transition hover:border-dash-control hover:text-dash-text focus:outline-none focus:ring-2 focus:ring-dash-accent/25 disabled:cursor-not-allowed disabled:opacity-50 sm:whitespace-nowrap'
+              : 'shrink-0 rounded-xl bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus:ring-2 focus:ring-dash-accent/25 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[168px]'
           }
         >
           {isLoading ? (
@@ -326,7 +326,7 @@ function GeneratePageContent() {
                 {[0, 1, 2].map((i) => (
                   <span
                     key={i}
-                    className={`inline-block h-1 w-1 rounded-full ${compact ? 'bg-current opacity-70' : 'bg-[#070A12]/70'}`}
+                    className={`inline-block h-1 w-1 rounded-full ${compact ? 'bg-current opacity-70' : 'bg-dash-bg/70'}`}
                     style={{ animation: 'dotPulse 1.4s ease-in-out infinite', animationDelay: `${i * 0.2}s` }}
                   />
                 ))}
@@ -341,7 +341,7 @@ function GeneratePageContent() {
         </button>
       </div>
       {validationError && (
-        <p role="alert" className="mt-2.5 text-xs text-red-400">{validationError}</p>
+        <p role="alert" className="mt-2.5 text-xs text-dash-error">{validationError}</p>
       )}
     </form>
     {compact && !isAuthed && (
@@ -350,7 +350,7 @@ function GeneratePageContent() {
           type="button"
           onClick={() => void handleGithubConnect()}
           disabled={githubConnectLoading}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#242B3A] bg-[#161B22] px-4 py-2 text-sm font-semibold text-[#F5F3EA] transition hover:bg-[#1F2530] disabled:cursor-wait disabled:opacity-60 sm:w-auto sm:min-w-[200px]"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dash-control bg-dash-surface px-4 py-2 text-sm font-semibold text-dash-text transition hover:bg-dash-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto sm:min-w-[200px]"
         >
           <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
@@ -363,7 +363,7 @@ function GeneratePageContent() {
   )
 
   return (
-    <main className="relative flex min-h-screen flex-col text-[#F5F3EA]">
+    <main className="relative flex min-h-screen flex-col text-dash-text">
       <GenerateBackground />
 
       {showAuthModal && (
@@ -379,16 +379,16 @@ function GeneratePageContent() {
       )}
 
       {/* Header */}
-      <header className="relative z-20 border-b border-white/[0.06] bg-[#070A12]/80 backdrop-blur-xl">
+      <header className="relative z-20 border-b border-dash-line bg-dash-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-6 sm:px-8">
           <Link href={homeHref} className="transition-opacity hover:opacity-80">
-            <Wordmark variant="generate" className="text-xl font-bold tracking-tight sm:text-2xl" />
+            <Wordmark className="text-xl font-bold tracking-tight sm:text-2xl" />
           </Link>
           <div className="flex items-center gap-2">
             <Link
               href={homeHref}
               aria-label="Back to home"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#242B3A] bg-[#0D111C] text-[#687386] transition hover:border-[#334155] hover:text-[#9AA3B5]"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-dash-line bg-dash-surface text-dash-muted transition hover:border-dash-control hover:text-dash-secondary"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
             </Link>
@@ -409,11 +409,11 @@ function GeneratePageContent() {
           <section className="mb-8 anim-in" style={{ animationDelay: '80ms' }}>
             {!launchedFromQuery && (
               <div className="mb-6 text-center">
-                <h1 className="text-2xl font-bold tracking-[-0.025em] text-[#F5F3EA] sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-[-0.025em] text-dash-text sm:text-3xl">
                   {githubUsername ? (
-                    <>Pick a repo. <span className="text-[#7AA7FF]">Get your Repo Score.</span></>
+                    <>Pick a repo. <span className="text-dash-accent">Get your Repo Score.</span></>
                   ) : (
-                    <>Paste your GitHub URL. <span className="text-[#7AA7FF]">Get your Repo Score.</span></>
+                    <>Paste your GitHub URL. <span className="text-dash-accent">Get your Repo Score.</span></>
                   )}
                 </h1>
               </div>
@@ -426,12 +426,12 @@ function GeneratePageContent() {
                 repoInput(false)
               ) : (
                 <div className="mx-auto w-full max-w-xl">
-                  <div className="flex rounded-full border border-[#242B3A] bg-[#111827] p-1">
+                  <div className="flex rounded-full border border-dash-line bg-dash-hover p-1">
                     <button
                       type="button"
                       onClick={() => setEntryMode('url')}
                       className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition ${
-                        entryMode === 'url' ? 'bg-[#F5F3EA] text-[#070A12]' : 'text-[#687386] hover:text-[#9AA3B5]'
+                        entryMode === 'url' ? 'bg-dash-accent text-dash-bg' : 'text-dash-muted hover:text-dash-secondary'
                       }`}
                     >
                       Paste a link
@@ -440,7 +440,7 @@ function GeneratePageContent() {
                       type="button"
                       onClick={() => setEntryMode('github')}
                       className={`flex-1 rounded-full py-1.5 text-xs font-semibold transition ${
-                        entryMode === 'github' ? 'bg-[#F5F3EA] text-[#070A12]' : 'text-[#687386] hover:text-[#9AA3B5]'
+                        entryMode === 'github' ? 'bg-dash-accent text-dash-bg' : 'text-dash-muted hover:text-dash-secondary'
                       }`}
                     >
                       Connect GitHub
@@ -455,11 +455,11 @@ function GeneratePageContent() {
                           type="button"
                           onClick={() => void handleGithubConnect()}
                           disabled={githubConnectLoading}
-                          className="inline-flex items-center gap-2 rounded-xl bg-[#F5F3EA] px-7 py-3.5 text-sm font-semibold text-[#070A12] transition hover:bg-[#E7E2D7] disabled:cursor-wait disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-xl bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover disabled:cursor-wait disabled:opacity-60"
                         >
                           {githubConnectLoading ? 'Redirecting…' : 'Continue with GitHub'}
                         </button>
-                        <p className="mt-3 text-xs text-[#687386]">We'll show your public repos so you can pick one to score.</p>
+                        <p className="mt-3 text-xs text-dash-muted">We'll show your public repos so you can pick one to score.</p>
                       </div>
                     )}
                   </div>
@@ -487,7 +487,7 @@ function GeneratePageContent() {
         {showCompactInput && isAuthed && (
           <Link
             href="/profile"
-            className="mb-7 inline-flex items-center gap-2 rounded-xl border border-[#242B3A] bg-[#0D111C] px-4 py-2.5 text-sm font-semibold text-[#F5F3EA] transition hover:border-[#334155] hover:bg-[#111827]"
+            className="mb-7 inline-flex items-center gap-2 rounded-xl border border-dash-line bg-dash-surface px-4 py-2.5 text-sm font-semibold text-dash-text transition hover:border-dash-control hover:bg-dash-hover"
           >
             <ArrowLeft className="h-4 w-4" /> Back to profile
           </Link>
@@ -508,8 +508,8 @@ function GeneratePageContent() {
                     title="Score another repo"
                   />
                 ) : (
-                  <div className="rounded-2xl border border-[#242B3A] bg-[#0D111C] p-5">
-                    <p className="mb-4 text-sm font-semibold text-[#F5F3EA]">Score another repo</p>
+                  <div className="rounded-2xl border border-dash-line bg-dash-surface p-5">
+                    <p className="mb-4 text-sm font-semibold text-dash-text">Score another repo</p>
                     {repoInput(true)}
                   </div>
                 )
@@ -521,7 +521,7 @@ function GeneratePageContent() {
 
       </div>
 
-      <footer className="relative z-10 pb-10 text-center text-xs text-[#687386]">
+      <footer className="relative z-10 pb-10 text-center text-xs text-dash-muted">
         Only reads public repos.
       </footer>
     </main>
@@ -532,7 +532,7 @@ function GeneratePageContent() {
 
 function GeneratePageFallback() {
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center text-[#687386]">
+    <main className="relative flex min-h-screen flex-col items-center justify-center text-dash-muted">
       <GenerateBackground />
       <p className="relative z-10 text-sm">Loading…</p>
     </main>

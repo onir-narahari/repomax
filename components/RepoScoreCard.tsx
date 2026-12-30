@@ -3,6 +3,7 @@
 import posthog from 'posthog-js'
 import { useState } from 'react'
 import { Check, ChevronDown, RotateCw } from 'lucide-react'
+import { focusRing, sectionTitle } from '@/components/dashboard-styles'
 import type { RepoScore, CategoryScore } from '@/types'
 
 interface Props {
@@ -11,6 +12,26 @@ interface Props {
   onRescore?: () => void
   /** Rendered as the third column of the top row (e.g. a "Score another repo" list). */
   aside?: React.ReactNode
+  /** On the dashboard, where the page around the card already names the repo. */
+  dashboard?: boolean
+}
+
+const c = {
+  text: 'text-dash-text',
+  category: 'text-dash-secondary',
+  track: 'var(--color-dash-line)',
+  heading: sectionTitle,
+  hint: 'text-dash-muted',
+  fixSize: 'text-[13px]',
+  fixText: 'text-dash-secondary',
+  fixDone: 'text-dash-muted',
+  doneText: 'text-dash-muted',
+  counterOn: 'text-dash-secondary',
+  counterOff: 'text-dash-secondary',
+  boxOn: 'border-dash-text bg-dash-text text-dash-bg',
+  boxOff: 'border-dash-muted text-transparent group-hover:border-dash-text',
+  link: `min-h-11 rounded text-dash-secondary hover:text-dash-text ${focusRing}`,
+  note: 'text-dash-text',
 }
 
 const CATEGORY_SHORT: Record<string, string> = {
@@ -40,21 +61,22 @@ const CATEGORY_ORDER = [
   'documentation_depth',
 ] as const
 
-function scoreColor(total: number) {
-  if (total >= 90) return { text: 'text-emerald-400', ring: '#34D399', badge: 'bg-emerald-400/10 text-emerald-400 border-emerald-400/20' }
-  if (total >= 80) return { text: 'text-blue-400', ring: '#60A5FA', badge: 'bg-blue-400/10 text-blue-400 border-blue-400/20' }
-  if (total >= 70) return { text: 'text-amber-400', ring: '#FBBF24', badge: 'bg-amber-400/10 text-amber-400 border-amber-400/20' }
-  if (total >= 60) return { text: 'text-orange-400', ring: '#FB923C', badge: 'bg-orange-400/10 text-orange-400 border-orange-400/20' }
-  return { text: 'text-red-400', ring: '#F87171', badge: 'bg-red-400/10 text-red-400 border-red-400/20' }
+/** The one score-to-colour scale, also used by the dashboard's lists. Rings and bars are a shade brighter than text. */
+export function scoreColor(total: number) {
+  if (total >= 90) return { text: 'text-emerald-700', ring: 'var(--color-emerald-600)', badge: 'bg-emerald-400/10 text-emerald-700 border-emerald-400/20' }
+  if (total >= 80) return { text: 'text-blue-700', ring: 'var(--color-blue-600)', badge: 'bg-blue-400/10 text-blue-700 border-blue-400/20' }
+  if (total >= 70) return { text: 'text-amber-700', ring: 'var(--color-amber-600)', badge: 'bg-amber-400/10 text-amber-700 border-amber-400/20' }
+  if (total >= 60) return { text: 'text-orange-700', ring: 'var(--color-orange-600)', badge: 'bg-orange-400/10 text-orange-700 border-orange-400/20' }
+  return { text: 'text-dash-error', ring: 'var(--color-red-600)', badge: 'bg-red-400/10 text-dash-error border-red-400/20' }
 }
 
 function catColor(score: number, max: number) {
   const pct = score / max
-  if (pct >= 0.9) return 'bg-emerald-400'
-  if (pct >= 0.75) return 'bg-blue-400'
-  if (pct >= 0.55) return 'bg-amber-400'
-  if (pct >= 0.4) return 'bg-orange-400'
-  return 'bg-red-400'
+  if (pct >= 0.9) return 'bg-emerald-600'
+  if (pct >= 0.75) return 'bg-blue-600'
+  if (pct >= 0.55) return 'bg-amber-600'
+  if (pct >= 0.4) return 'bg-orange-600'
+  return 'bg-red-600'
 }
 
 function categoryPct(cat: CategoryScore) {
@@ -63,7 +85,7 @@ function categoryPct(cat: CategoryScore) {
 
 // ─── Score ring ──────────────────────────────────────────────────────────────
 
-function ScoreRing({ total, color }: { total: number; color: string }) {
+export function ScoreRing({ total, color, track, hint }: { total: number; color: string; track: string; hint: string }) {
   const size = 176
   const stroke = 12
   const r = (size - stroke) / 2
@@ -74,7 +96,7 @@ function ScoreRing({ total, color }: { total: number; color: string }) {
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#1A2235" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -92,7 +114,7 @@ function ScoreRing({ total, color }: { total: number; color: string }) {
         <span className={`text-[3.25rem] font-bold tabular-nums leading-none tracking-tight ${scoreColor(total).text}`}>
           {total}
         </span>
-        <span className="mt-1 text-xs font-medium text-[#687386]">/ 100</span>
+        <span className={`mt-1 text-xs font-medium ${hint}`}>/ 100</span>
       </div>
     </div>
   )
@@ -107,12 +129,12 @@ function CategoryRow({ label, fullLabel, cat }: { label: string; fullLabel: stri
   return (
     <div className="space-y-1.5" title={`${fullLabel}: ${cat.reason}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-sm text-[#9AA3B5]">{label}</span>
-        <span className="shrink-0 text-xs font-medium tabular-nums text-[#F5F3EA]">
+        <span className={`truncate text-sm ${c.category}`}>{label}</span>
+        <span className={`shrink-0 text-xs font-medium tabular-nums ${c.text}`}>
           {displayScore}/{cat.max}
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1A2235]">
+      <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: c.track }}>
         <div className={`h-full rounded-full ${barClass}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -123,7 +145,8 @@ function CategoryRow({ label, fullLabel, cat }: { label: string; fullLabel: stri
 
 const fixChecksKey = (repoUrl?: string) => `repomax:fixchecks:${repoUrl ?? ''}`
 
-export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Props) {
+export default function RepoScoreCard({ score, repoUrl, onRescore, aside, dashboard = false }: Props) {
+  const Heading = dashboard ? 'h2' : 'h3'
   const [showAllFixes, setShowAllFixes] = useState(false)
   const [checkedFixes, setCheckedFixes] = useState<Set<number>>(() => {
     if (typeof window === 'undefined') return new Set()
@@ -175,10 +198,10 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
       >
         {/* Score */}
         <div className="flex flex-col items-center text-center">
-          {displayUrl && (
-            <p className="mb-4 max-w-full truncate font-mono text-xs text-[#687386] lg:text-left">{displayUrl}</p>
+          {displayUrl && !dashboard && (
+            <p className="mb-4 max-w-full truncate font-mono text-xs text-dash-muted lg:text-left">{displayUrl}</p>
           )}
-          <ScoreRing total={score.total} color={colors.ring} />
+          <ScoreRing total={score.total} color={colors.ring} track={c.track} hint={c.hint} />
           <span
             className={`mt-5 inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${colors.badge}`}
           >
@@ -188,9 +211,9 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
 
         {/* Category breakdown */}
         <section>
-          <h3 className="mb-4 text-xs font-semibold uppercase tracking-[0.16em] text-[#687386]">
+          <Heading className={`mb-4 ${c.heading}`}>
             Category breakdown
-          </h3>
+          </Heading>
           <div className="space-y-4">
             {sortedByWorst.map((key) => {
               const cat = categories[key]
@@ -212,16 +235,16 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
       </div>
 
       {/* Fix these first · Rescore */}
-      <div className="mt-14 grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start">
+      <div className={`mt-14 grid grid-cols-1 gap-x-12 gap-y-10 lg:items-start ${dashboard && !onRescore ? '' : 'lg:grid-cols-[minmax(0,1fr)_19rem]'}`}>
       {hasFixes && (
         <section>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#687386]">
+            <Heading className={c.heading}>
               Fix these first
-            </h3>
+            </Heading>
             <span
               className={`text-xs font-medium tabular-nums transition ${
-                checkedCount > 0 ? 'text-[#7AA7FF]' : 'text-[#3D4A60]'
+                checkedCount > 0 ? c.counterOn : c.counterOff
               }`}
             >
               {checkedCount}/{totalFixes} done
@@ -242,8 +265,8 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
                     <span
                       className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-md border transition ${
                         isChecked
-                          ? 'border-[#7AA7FF] bg-[#7AA7FF] text-[#070A12]'
-                          : 'border-[#334155] text-transparent group-hover:border-[#4B5A73]'
+                          ? c.boxOn
+                          : c.boxOff
                       }`}
                     >
                       <Check className="h-3 w-3" strokeWidth={3} />
@@ -251,15 +274,15 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
                     <div className="min-w-0 flex-1">
                       <p
                         className={`text-sm font-medium leading-snug transition ${
-                          isChecked ? 'text-[#687386] line-through' : 'text-[#F5F3EA]'
+                          isChecked ? `${c.doneText} line-through` : c.text
                         }`}
                       >
                         {issue}
                       </p>
                       {fix && (
                         <p
-                          className={`mt-1.5 text-xs leading-relaxed transition ${
-                            isChecked ? 'text-[#3D4A60] line-through' : 'text-[#687386]'
+                          className={`mt-1.5 leading-relaxed transition ${c.fixSize} ${
+                            isChecked ? `${c.fixDone} line-through` : c.fixText
                           }`}
                         >
                           {fix}
@@ -272,7 +295,7 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
             })}
           </ol>
           {allChecked && (
-            <p className="mt-5 text-sm font-medium text-[#7AA7FF]">
+            <p className={`mt-5 text-sm font-medium ${c.note}`}>
               Nice — all checked off. Re-score your repo to see the new number.
             </p>
           )}
@@ -284,7 +307,7 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
                 if (next) posthog.capture('fixes_expanded', { repo_url: repoUrl, total_fixes: score.weaknesses.length })
                 setShowAllFixes(next)
               }}
-              className="mt-4 flex items-center gap-1 text-xs font-medium text-[#7AA7FF] transition hover:text-[#9BB8FF]"
+              className={`mt-4 flex items-center gap-1 text-xs font-medium transition ${c.link}`}
             >
               {showAllFixes ? 'Show fewer' : `See ${score.weaknesses.length - 3} more`}
               <ChevronDown className={`h-3.5 w-3.5 transition ${showAllFixes ? 'rotate-180' : ''}`} />
@@ -295,16 +318,16 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside }: Prop
 
       {/* Rescore CTA */}
       {onRescore && (
-        <div className={`rounded-2xl border border-[#242B3A] bg-[#0D111C] px-5 py-6 text-center ${hasFixes ? 'lg:col-start-2' : ''}`}>
-          <p className="text-sm font-medium text-[#F5F3EA]">Made changes to your repo?</p>
-          <p className="mt-1 text-xs text-[#687386]">Push your fixes, then run it again to see your new score.</p>
+        <div className={`rounded-2xl border border-dash-line bg-dash-surface px-5 py-6 text-center ${hasFixes ? 'lg:col-start-2' : ''}`}>
+          <p className="text-sm font-medium text-dash-text">Made changes to your repo?</p>
+          <p className="mt-1 text-xs text-dash-muted">Push your fixes, then run it again to see your new score.</p>
           <button
             type="button"
             onClick={() => {
               posthog.capture('repo_rescore_clicked', { repo_url: repoUrl })
               onRescore()
             }}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#F5F3EA] px-5 py-2.5 text-sm font-semibold text-[#070A12] transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7AA7FF]/25"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-dash-accent px-5 py-2.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-dash-accent/25"
           >
             <RotateCw className="h-3.5 w-3.5" />
             Re-score this repo

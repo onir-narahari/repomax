@@ -17,24 +17,24 @@ export default function ProPaywall({ repo }: { repo: string }) {
 
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-[#1E2A3D] bg-[#0D111C] p-7">
+      <div className="w-full max-w-md rounded-2xl border border-dash-line bg-dash-surface p-7">
         <h1 className="text-2xl font-bold tracking-tight">Get this project interview-ready</h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#9AA3B5]">
-          You&apos;ve used your free course. Go Pro to learn <span className="break-all font-mono text-[#F5F3EA]">{repo.split('/')[1]}</span> before someone asks you about it.
+        <p className="mt-2 text-sm leading-relaxed text-dash-secondary">
+          You&apos;ve used your free course. Go Pro to learn <span className="break-all font-mono text-dash-text">{repo.split('/')[1]}</span> before someone asks you about it.
         </p>
         <ul className="mt-6 space-y-3">
           {PERKS.map((perk) => (
-            <li key={perk} className="flex items-center gap-3 text-sm"><Check className="h-4 w-4 shrink-0 text-[#F9A8D4]" aria-hidden />{perk}</li>
+            <li key={perk} className="flex items-center gap-3 text-sm"><Check className="h-4 w-4 shrink-0 text-dash-accent" aria-hidden />{perk}</li>
           ))}
         </ul>
         <div role="status" className="mt-7">
           {asked ? (
-            <p className="text-sm leading-relaxed text-[#9AA3B5]">Pro isn&apos;t open yet, so you haven&apos;t been charged. We&apos;ve noted that you want it.</p>
+            <p className="text-sm leading-relaxed text-dash-secondary">Pro isn&apos;t open yet, so you haven&apos;t been charged. We&apos;ve noted that you want it.</p>
           ) : (
             <button
               type="button"
               onClick={() => { posthog.capture('paywall_clicked', { repo, price: PRICE }); setAsked(true) }}
-              className="w-full rounded-xl bg-[#F9A8D4] px-6 py-3 text-sm font-semibold text-[#070A12] transition hover:brightness-110"
+              className="w-full rounded-xl bg-dash-accent px-6 py-3 text-sm font-semibold text-dash-bg transition hover:brightness-110"
             >
               Get Pro for {PRICE}
             </button>

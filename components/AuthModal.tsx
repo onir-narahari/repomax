@@ -104,21 +104,21 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
   const modal = (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
-      className="flex items-center justify-center bg-black/75 px-4"
+      className="flex items-center justify-center bg-black/40 px-4"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
       <div
-        className="relative w-full max-w-[400px] rounded-2xl border border-[#1E2A3D] bg-[#0D111C] shadow-2xl shadow-black/80"
+        className="relative w-full max-w-[400px] rounded-2xl border border-dash-line bg-dash-surface shadow-2xl shadow-black/20"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#1E2A3D] px-6 py-4">
-          <p className="text-base font-semibold text-[#F5F3EA]">
+        <div className="flex items-center justify-between border-b border-dash-line px-6 py-4">
+          <p className="text-base font-semibold text-dash-text">
             {mode === 'signup' ? 'Create your account' : 'Welcome back'}
           </p>
           <button
             onClick={onClose}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#1E2A3D] text-[#687386] transition hover:border-[#334155] hover:text-[#9AA3B5]"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dash-line text-dash-muted transition hover:border-dash-control hover:text-dash-secondary"
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" />
@@ -126,15 +126,15 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-[#1E2A3D]">
+        <div className="flex border-b border-dash-line">
           {(['signup', 'signin'] as Mode[]).map((m) => (
             <button
               key={m}
               onClick={() => switchMode(m)}
               className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
                 mode === m
-                  ? 'border-b-2 border-[#F5F3EA] text-[#F5F3EA]'
-                  : 'text-[#687386] hover:text-[#9AA3B5]'
+                  ? 'border-b-2 border-dash-accent text-dash-text'
+                  : 'text-dash-muted hover:text-dash-secondary'
               }`}
               style={{ marginBottom: mode === m ? '-1px' : undefined }}
             >
@@ -149,14 +149,14 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
             type="button"
             onClick={handleGithubSignIn}
             disabled={githubLoading}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#242B3A] bg-[#161B22] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2530] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-dash-line bg-[#161B22] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#1F2530] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
               <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
             </svg>
             {githubLoading ? 'Redirecting…' : 'Continue with GitHub'}
           </button>
-          <p className="mt-2 text-center text-[11px] leading-snug text-[#687386]">
+          <p className="mt-2 text-center text-[11px] leading-snug text-dash-muted">
             Read-only access to your public repos. We never see private code or write to anything.
           </p>
 
@@ -176,14 +176,14 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
           </button>
 
           <div className="my-4 flex items-center gap-3">
-            <div className="h-px flex-1 bg-[#1E2A3D]" />
-            <span className="text-[11px] font-medium uppercase tracking-wide text-[#3D4A60]">or</span>
-            <div className="h-px flex-1 bg-[#1E2A3D]" />
+            <div className="h-px flex-1 bg-dash-line" />
+            <span className="text-[11px] font-medium uppercase tracking-wide text-dash-muted">or</span>
+            <div className="h-px flex-1 bg-dash-line" />
           </div>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-[#9AA3B5]">Email</label>
+              <label className="text-xs font-medium text-dash-secondary">Email</label>
               <input
                 type="email"
                 placeholder="you@example.com"
@@ -191,12 +191,12 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="w-full rounded-xl border border-[#242B3A] bg-[#090D16] px-4 py-2.5 text-sm text-[#F5F3EA] placeholder:text-[#3D4A60] transition focus:border-[#334155] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/15"
+                className="w-full rounded-xl border border-dash-line bg-dash-surface px-4 py-2.5 text-sm text-dash-text placeholder:text-dash-muted transition focus:border-dash-control focus:outline-none focus:ring-2 focus:ring-dash-accent/15"
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-[#9AA3B5]">Password</label>
+              <label className="text-xs font-medium text-dash-secondary">Password</label>
               <input
                 type="password"
                 placeholder="••••••••"
@@ -205,12 +205,12 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
                 required
                 minLength={6}
                 autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                className="w-full rounded-xl border border-[#242B3A] bg-[#090D16] px-4 py-2.5 text-sm text-[#F5F3EA] placeholder:text-[#3D4A60] transition focus:border-[#334155] focus:outline-none focus:ring-2 focus:ring-[#22C55E]/15"
+                className="w-full rounded-xl border border-dash-line bg-dash-surface px-4 py-2.5 text-sm text-dash-text placeholder:text-dash-muted transition focus:border-dash-control focus:outline-none focus:ring-2 focus:ring-dash-accent/15"
               />
             </div>
 
             {error && (
-              <p className="rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-xs text-red-400">
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-dash-error">
                 {error}
               </p>
             )}
@@ -218,7 +218,7 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 w-full rounded-xl bg-[#F5F3EA] px-4 py-2.5 text-sm font-semibold text-[#070A12] transition hover:bg-[#E7E2D7] disabled:cursor-not-allowed disabled:opacity-50"
+              className="mt-1 w-full rounded-xl bg-dash-accent px-4 py-2.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? 'Loading…' : mode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
