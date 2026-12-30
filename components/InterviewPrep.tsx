@@ -42,12 +42,21 @@ function RepoMeta({ github }: { github?: GitHubUserRepo }) {
   )
 }
 
+/** Practice works on any repo, with or without a course. Beside the row, not in it: the row is already a link. */
+function TestLink({ item, className }: { item: PrepRepo; className: string }) {
+  return (
+    <Link href={`/practice/${item.repo}`} prefetch={false} onClick={() => trackClick(item.repo, 'Test me', 'test')} className={`${secondaryButton} ${className}`}>
+      Test me<span className="sr-only"> on {shortName(item)}</span>
+    </Link>
+  )
+}
+
 function PrepRepoRow({ item, from, primary = false }: { item: PrepRepo; from: string; primary?: boolean }) {
   const { note, action, start } = cardState(item)
   const noteColor = item.course?.status === 'failed' ? 'text-dash-error' : 'text-dash-secondary'
   return (
-    <li>
-      <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, from)} className={row}>
+    <li className="flex flex-col pb-3 sm:flex-row sm:items-center sm:gap-5 sm:pb-0">
+      <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, from)} className={`min-w-0 flex-1 ${row}`}>
         <span className="min-w-0 flex-1">
           <span className={`block ${repoName}`}>{shortName(item)}</span>
           <RepoMeta github={item.github} />
@@ -56,6 +65,7 @@ function PrepRepoRow({ item, from, primary = false }: { item: PrepRepo; from: st
         {note && <span className={`hidden shrink-0 text-[13px] sm:block ${noteColor}`}>{note}</span>}
         <span className={`${primary ? rowActionPrimary : rowAction} sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
       </Link>
+      <TestLink item={item} className="self-end sm:self-auto" />
     </li>
   )
 }
@@ -64,12 +74,12 @@ function PrepRepoRow({ item, from, primary = false }: { item: PrepRepo; from: st
 function SuggestedRepo({ item, primary }: { item: PrepRepo; primary: boolean }) {
   const { action, start } = cardState(item)
   return (
-    <li>
+    <li className="flex flex-col pb-3 sm:flex-row sm:items-center sm:gap-5 sm:pb-0 cards:relative cards:items-stretch">
       <Link
         href={learnHref(item.repo, start)}
         prefetch={false}
         onClick={() => trackClick(item.repo, action, 'suggested')}
-        className={`${row} cards:mx-0 cards:h-full cards:flex-col cards:items-start cards:gap-5 cards:rounded-xl cards:border cards:border-dash-line cards:bg-dash-surface cards:p-5 cards:hover:border-dash-control cards:hover:bg-dash-hover`}
+        className={`min-w-0 flex-1 ${row} cards:mx-0 cards:flex-col cards:items-start cards:gap-5 cards:rounded-xl cards:border cards:border-dash-line cards:bg-dash-surface cards:p-5 cards:hover:border-dash-control cards:hover:bg-dash-hover`}
       >
         <span className="min-w-0 flex-1 cards:w-full">
           <span className={`block ${repoName}`}>{shortName(item)}</span>
@@ -78,6 +88,7 @@ function SuggestedRepo({ item, primary }: { item: PrepRepo; primary: boolean }) 
         </span>
         <span className={`${primary ? rowActionPrimary : rowAction} sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
       </Link>
+      <TestLink item={item} className="self-end sm:self-auto cards:absolute cards:bottom-5 cards:left-40" />
     </li>
   )
 }
@@ -88,7 +99,7 @@ function ContinuePanel({ item }: { item: PrepRepo }) {
   return (
     <section className={`mt-10 p-5 sm:p-8 ${panel}`}>
       <h2 className={sectionTitle}>{lessonsDone > 0 ? 'Pick up where you left off' : 'Your course is ready'}</h2>
-      <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-10">
+      <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className={repoName}>{shortName(item)}</p>
           <p className="mt-1 text-[13px] leading-5 text-dash-secondary">{note}</p>
@@ -101,6 +112,7 @@ function ContinuePanel({ item }: { item: PrepRepo }) {
         <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, 'started')} className={primaryButton}>
           {action} <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
+        <TestLink item={item} className="sm:h-13 sm:px-6" />
       </div>
     </section>
   )
@@ -191,7 +203,7 @@ export default function InterviewPrep({ githubRepos, reposLoading, reposError, s
     <div className={pane}>
       <div className={page}>
         <h1 className={pageTitle}>Interview Prep</h1>
-        <p className={lead}>Pick the project you&apos;d talk about in an interview. We&apos;ll teach you how it works.</p>
+        <p className={lead}>Pick the project you&apos;d talk about in an interview. We&apos;ll teach you how it works, or test you on it.</p>
 
         {(reposError || coursesError) && (
           <div role="alert" className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm leading-5 text-dash-error">

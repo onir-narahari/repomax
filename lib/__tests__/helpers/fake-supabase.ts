@@ -58,8 +58,9 @@ class Query {
       return { data: null, error: null }
     }
     if (this.op === 'update') {
-      db.tables[this.name] = t.map((r) => (this.match(r) ? { ...r, ...this.rows[0] } : r))
-      return { data: null, error: null }
+      const changed = t.filter(this.match)
+      db.tables[this.name] = t.map((r) => (changed.includes(r) ? { ...r, ...this.rows[0] } : r))
+      return { data: changed, error: null }
     }
     if (this.op === 'delete') {
       db.tables[this.name] = t.filter((r) => !this.match(r))
