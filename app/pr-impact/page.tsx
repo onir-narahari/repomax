@@ -14,9 +14,9 @@ export const dynamic = 'force-dynamic'
 const REPO_RE = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/
 
 const RISK_STYLE: Record<string, string> = {
-  low: 'border-[#22C55E]/20 bg-[#22C55E]/10 text-[#22C55E]',
-  medium: 'border-amber-400/20 bg-amber-400/10 text-amber-400',
-  high: 'border-red-400/20 bg-red-400/10 text-red-400',
+  low: 'border-dash-accent/20 bg-dash-accent/10 text-dash-accent',
+  medium: 'border-amber-400/20 bg-amber-400/10 text-amber-700',
+  high: 'border-red-400/20 bg-red-400/10 text-dash-error',
 }
 
 interface ReportRow {
@@ -65,13 +65,13 @@ export default async function PrImpactPage({ searchParams }: { searchParams: Sea
   }
 
   return (
-    <main className="min-h-dvh bg-[#131929] text-[#F8FAFC]">
-      <nav className="border-b border-white/[0.06]">
+    <main className="min-h-dvh bg-dash-bg text-dash-text">
+      <nav className="border-b border-dash-line">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-6 sm:px-8">
           <Link href="/" className="transition-opacity hover:opacity-80">
             <Wordmark className="text-lg font-bold tracking-tight sm:text-xl" />
           </Link>
-          <Link href="/pr-impact" className="text-xs font-medium text-[#8B9CC4] hover:text-[#F8FAFC]">
+          <Link href="/pr-impact" className="text-xs font-medium text-dash-muted hover:text-dash-text">
             All reports
           </Link>
         </div>
@@ -79,7 +79,7 @@ export default async function PrImpactPage({ searchParams }: { searchParams: Sea
 
       <div className="mx-auto max-w-3xl px-6 py-12 sm:px-8">
         <h1 className="text-2xl font-bold tracking-[-0.02em]">PR Impact</h1>
-        <p className="mt-2 text-sm text-[#8B9CC4]">
+        <p className="mt-2 text-sm text-dash-muted">
           What a pull request touches beyond its own diff: related code found in the repo&apos;s index, risk, and tests to run.
         </p>
 
@@ -88,24 +88,24 @@ export default async function PrImpactPage({ searchParams }: { searchParams: Sea
             name="repo"
             defaultValue={repo}
             placeholder="owner/repo"
-            className="flex-1 rounded-lg border border-white/10 bg-[#0F1422] px-3 py-2 text-sm outline-none focus:border-white/30"
+            className="flex-1 rounded-lg border border-dash-line bg-dash-surface px-3 py-2 text-sm outline-none focus:border-dash-line"
           />
           <input
             name="pr"
             defaultValue={hasQuery ? String(pr) : ''}
             placeholder="PR #"
             inputMode="numeric"
-            className="w-full rounded-lg border border-white/10 bg-[#0F1422] px-3 py-2 text-sm outline-none focus:border-white/30 sm:w-28"
+            className="w-full rounded-lg border border-dash-line bg-dash-surface px-3 py-2 text-sm outline-none focus:border-dash-line sm:w-28"
           />
-          <button className="rounded-lg bg-[#F8FAFC] px-4 py-2 text-sm font-semibold text-[#131929] hover:opacity-90">
+          <button className="rounded-lg bg-dash-accent px-4 py-2 text-sm font-semibold text-dash-bg hover:opacity-90">
             Look up
           </button>
         </form>
 
-        {failed && <p className="mt-8 text-sm text-red-400">Couldn&apos;t load reports. Try again in a moment.</p>}
+        {failed && <p className="mt-8 text-sm text-dash-error">Couldn&apos;t load reports. Try again in a moment.</p>}
 
         {hasQuery && !failed && !report && (
-          <p className="mt-8 text-sm text-[#8B9CC4]">
+          <p className="mt-8 text-sm text-dash-muted">
             No report for {repo} #{pr} yet. Reports are made when a PR is opened or updated on a connected public repo.
           </p>
         )}
@@ -114,19 +114,19 @@ export default async function PrImpactPage({ searchParams }: { searchParams: Sea
 
         {!hasQuery && !failed && (
           <section className="mt-10">
-            <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8B9CC4]">Recent reports</h2>
+            <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-dash-muted">Recent reports</h2>
             {recent.length === 0 ? (
-              <p className="mt-4 text-sm text-[#8B9CC4]">No reports yet.</p>
+              <p className="mt-4 text-sm text-dash-muted">No reports yet.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-white/[0.06] rounded-lg border border-white/[0.06]">
+              <ul className="mt-4 divide-y divide-dash-line rounded-lg border border-dash-line">
                 {recent.map((r) => (
                   <li key={`${r.repo}-${r.pr_number}-${r.head_sha}`}>
                     <Link
                       href={`/pr-impact?repo=${encodeURIComponent(r.repo)}&pr=${r.pr_number}`}
-                      className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-white/[0.03]"
+                      className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-dash-hover"
                     >
                       <span className="min-w-0 truncate text-sm">
-                        {r.repo} <span className="text-[#8B9CC4]">#{r.pr_number}</span>
+                        {r.repo} <span className="text-dash-muted">#{r.pr_number}</span>
                       </span>
                       <RiskBadge risk={r.risk} />
                     </Link>
@@ -168,23 +168,23 @@ function ReportView({ row }: { row: ReportRow }) {
           </a>
           <RiskBadge risk={row.risk} />
         </div>
-        <p className="font-mono text-xs text-[#8B9CC4]">
+        <p className="font-mono text-xs text-dash-muted">
           {row.head_sha.slice(0, 7)} · {new Date(row.created_at).toLocaleString('en-US')} · {row.files_indexed} files indexed
           {saved !== null && saved > 0 && ` · ${row.retrieved_tokens.toLocaleString('en-US')} of ${row.full_codebase_tokens.toLocaleString('en-US')} tokens sent`}
         </p>
-        <p className="text-[15px] leading-relaxed text-[#B8C4DC]">{r.summary}</p>
+        <p className="text-[15px] leading-relaxed text-dash-secondary">{r.summary}</p>
       </header>
 
       <List title="Why this risk level" items={r.riskReasons} />
 
       {r.impactedAreas.length > 0 && (
         <section>
-          <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8B9CC4]">Impacted outside the diff</h2>
+          <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-dash-muted">Impacted outside the diff</h2>
           <ul className="mt-3 flex flex-col gap-2">
             {r.impactedAreas.map((a, i) => (
-              <li key={i} className="rounded-lg border border-white/[0.06] px-4 py-3">
+              <li key={i} className="rounded-lg border border-dash-line px-4 py-3">
                 <p className="font-mono text-sm">{a.file}</p>
-                <p className="mt-1 text-sm text-[#B8C4DC]">{a.reason}</p>
+                <p className="mt-1 text-sm text-dash-secondary">{a.reason}</p>
               </li>
             ))}
           </ul>
@@ -201,8 +201,8 @@ function List({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null
   return (
     <section>
-      <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-[#8B9CC4]">{title}</h2>
-      <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-[#B8C4DC]">
+      <h2 className="text-xs font-mono uppercase tracking-[0.1em] text-dash-muted">{title}</h2>
+      <ul className="mt-3 flex list-disc flex-col gap-1.5 pl-5 text-sm text-dash-secondary">
         {items.map((item, i) => (
           <li key={i}>{item}</li>
         ))}

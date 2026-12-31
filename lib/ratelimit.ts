@@ -17,6 +17,12 @@ const limiter = createLimiter()
 
 export async function checkRateLimit(identifier: string): Promise<{ limited: boolean }> {
   if (!limiter) return { limited: false }
-  const result = await limiter.limit(identifier)
-  return { limited: !result.success }
+  try {
+    const result = await limiter.limit(identifier)
+    return { limited: !result.success }
+  } catch (err) {
+    // Redis being down shouldn't take the whole product down with it.
+    console.error('[RepoMax] rate limit check failed, letting the request through:', err)
+    return { limited: false }
+  }
 }

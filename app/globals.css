@@ -48,27 +48,27 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Repo pickers are rows until three 280px cards fit in their container. */
+@custom-variant cards (@container (min-width: 872px));
+
+/* The whole site: light, with the logo's purple for main actions only. */
+@theme {
+  --color-dash-bg: #FAFAFC;
+  --color-dash-surface: #FFFFFF;
+  --color-dash-hover: #F0EEF7;
+  --color-dash-line: #E4E2EC;
+  --color-dash-control: #8E8A9F;
+  --color-dash-text: #17141F;
+  --color-dash-secondary: #524E63;
+  --color-dash-muted: #686479;
+  --color-dash-accent: #6B3FE6;
+  --color-dash-accent-hover: #5930CC;
+  --color-dash-error: #B91C1C;
+}
+
+/* Light everywhere, whatever the device prefers. */
 :root {
-  --rs-page-bg: #070A12;
-  --rs-surface: #0D111C;
-  --rs-surface-elevated: #111827;
-  --rs-input-bg: #090D16;
-  --rs-border: #242B3A;
-  --rs-border-strong: #334155;
-  --rs-text-primary: #F5F3EA;
-  --rs-text-secondary: #9AA3B5;
-  --rs-text-muted: #687386;
-  --rs-accent: #7AA7FF;
-  --rs-accent-hover: #A5C4FF;
-  --rs-btn-primary-bg: #F5F3EA;
-  --rs-btn-primary-text: #070A12;
-  --rs-btn-primary-hover: #E7E2D7;
-
-  /* legacy aliases */
-  --rs-bg: var(--rs-page-bg);
-  --rs-navy: var(--rs-surface);
-  --rs-muted: var(--rs-text-secondary);
-
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -263,7 +263,7 @@
   display: inline-block;
   width: 1.5px;
   height: 0.85em;
-  background: #A78BFA;
+  background: var(--color-dash-accent);
   vertical-align: middle;
   margin-left: 1px;
   animation:
@@ -351,8 +351,8 @@
 .gen-grid {
   opacity: 0.034;
   background-image:
-    linear-gradient(rgba(245, 243, 234, 0.32) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(245, 243, 234, 0.32) 1px, transparent 1px);
+    linear-gradient(rgba(23, 20, 31, 0.6) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 20, 31, 0.6) 1px, transparent 1px);
   background-size: 3.5rem 3.5rem;
   mask-image: radial-gradient(
     ellipse 72% 58% at 50% 44%,
@@ -439,9 +439,9 @@
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    rgba(255, 255, 255, 0.09) 50%,
-    rgba(255, 255, 255, 0.04) 100%
+    rgba(23, 20, 31, 0.05) 0%,
+    rgba(23, 20, 31, 0.1) 50%,
+    rgba(23, 20, 31, 0.05) 100%
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.8s ease-in-out infinite;

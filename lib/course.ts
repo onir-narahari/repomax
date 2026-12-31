@@ -752,7 +752,7 @@ export async function whenAllowed<T>(call: () => Promise<T>, signal: AbortSignal
  * anything that differs between calls (the answer format, the instructions,
  * the task) has to come after it.
  */
-async function ask<T>(name: string, schema: z.ZodType<T>, shared: string[], system: string, user: string, maxTokens: number, model = MODEL): Promise<T> {
+export async function ask<T>(name: string, schema: z.ZodType<T>, shared: string[], system: string, user: string, maxTokens: number, model = MODEL): Promise<T> {
   const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>
   delete jsonSchema.$schema
   const request = {

@@ -34,25 +34,25 @@ const MATCHES = [
 function TodaysMatchCard() {
   return (
     <div className={cn(landingSurface, 'overflow-hidden')}>
-      <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-dash-line">
         <span className={cn(landingAccentLabel, 'mb-0')}>Today&apos;s Match</span>
         <span className={cn('font-mono text-[10px] uppercase tracking-[0.12em]', landingTextMuted)}>
           12:00 PM daily
         </span>
       </div>
-      <div className="divide-y divide-white/[0.08]">
+      <div className="divide-y divide-dash-line">
         {MATCHES.map((m) => (
           <div key={m.company} className="flex items-center justify-between gap-4 px-5 py-4">
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-1">
-                <p className="text-[15px] font-bold text-[#F8FAFC] truncate">{m.company}</p>
+                <p className="text-[15px] font-bold text-dash-text truncate">{m.company}</p>
                 <span className={landingTag}>{m.location}</span>
               </div>
               <p className={cn('text-[13px] truncate', landingTextSecondary)}>{m.role}</p>
             </div>
             <div className="shrink-0 text-right">
               <p className={cn('font-mono text-[9px] uppercase tracking-widest mb-1', landingTextMuted)}>Match</p>
-              <p className="text-[24px] font-bold text-[#EC4899] tabular-nums leading-none">{m.score}</p>
+              <p className="text-[24px] font-bold text-dash-accent tabular-nums leading-none">{m.score}</p>
             </div>
           </div>
         ))}
@@ -65,7 +65,7 @@ export default function HomePageSections() {
   return (
     <section className={cn('relative border-t', featuresSectionBorder, featuresSectionBg, sectionYCompact)}>
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#0A0A0F] to-[#0D0D12]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-dash-bg to-dash-bg"
         aria-hidden
       />
 
@@ -74,7 +74,7 @@ export default function HomePageSections() {
           <div>
             <p className={sectionLabel}>Daily job matching</p>
             <h2
-              className="font-bold text-[#F8FAFC] tracking-[-0.03em] leading-[1.1] mb-7 max-w-lg"
+              className="font-bold text-dash-text tracking-[-0.03em] leading-[1.1] mb-7 max-w-lg"
               style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)' }}
             >
               Find roles that are tailored to you.
@@ -82,7 +82,7 @@ export default function HomePageSections() {
             <ul className="space-y-3.5">
               {BULLETS.map((b) => (
                 <li key={b} className="flex items-start gap-3">
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#EC4899] shrink-0" />
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-dash-accent shrink-0" />
                   <span className={cn('text-[14px] leading-relaxed', landingTextSecondary)}>{b}</span>
                 </li>
               ))}
@@ -115,11 +115,11 @@ export function ProofStats() {
                 key={s.label}
                 className={cn(
                   'px-8 sm:px-12',
-                  i > 0 && 'border-l border-white/10',
+                  i > 0 && 'border-l border-dash-line',
                 )}
               >
                 <p
-                  className="font-bold text-[#EC4899] tabular-nums tracking-[-0.02em] leading-none"
+                  className="font-bold text-dash-accent tabular-nums tracking-[-0.02em] leading-none"
                   style={{ fontSize: 'clamp(2.25rem, 5vw, 3.25rem)' }}
                 >
                   {s.value}

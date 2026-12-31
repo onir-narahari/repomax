@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react'
 import AuthModal from '@/components/AuthModal'
 import LessonFrame from '@/components/LessonFrame'
 import ProPaywall from '@/components/ProPaywall'
+import { primaryButton as button } from '@/components/dashboard-styles'
 import type { BuildProgress, Progress } from '@/lib/course-store'
 import type { Lesson } from '@/lib/lesson'
 
@@ -38,17 +39,15 @@ const MESSAGES: Record<string, string> = {
   GITHUB_ERROR: "GitHub didn't respond. Try again in a minute.",
 }
 const TOMORROW = ['TRY_TOMORROW', 'SITE_FULL'] // trying again today won't help
+const primaryButton = `${button} disabled:cursor-wait disabled:opacity-60`
 const messageFor = (code: string) => MESSAGES[code] ?? "Something went wrong and we couldn't build this course."
-
-const primaryButton =
-  'rounded-xl bg-[#F9A8D4] px-6 py-3 text-sm font-semibold text-[#070A12] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60'
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center px-6 py-12">
       <div className="w-full max-w-md" role="status">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <div className="mt-3 space-y-5 text-sm leading-relaxed text-[#9AA3B5]">{children}</div>
+        <div className="mt-3 space-y-5 text-sm leading-relaxed text-dash-secondary">{children}</div>
       </div>
     </div>
   )
@@ -135,22 +134,22 @@ export default function LearnPage() {
   const hasNewer = state.status === 'ready' && !!newer && newer.courseId !== state.courseId
 
   return (
-    <main className="flex h-dvh flex-col bg-[#070A12] text-[#F5F3EA]">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[#1E2A3D] px-4 py-2.5 sm:px-6">
-        <Link href="/profile?view=prep" className="flex items-center gap-2 text-sm font-medium text-[#9AA3B5] transition hover:text-[#F5F3EA]">
-          <ArrowLeft className="h-4 w-4" /> Interview prep
+    <main className="flex h-dvh flex-col bg-dash-bg text-dash-text">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dash-line px-5 py-3 sm:px-8">
+        <Link href="/profile?view=prep" className="flex items-center gap-2 text-sm font-medium text-dash-secondary transition hover:text-dash-text">
+          <ArrowLeft className="h-4 w-4" /> Interview Prep
         </Link>
-        <div className="flex min-w-0 items-center gap-3 text-xs text-[#9AA3B5]">
+        <div className="flex min-w-0 items-center gap-3 text-xs text-dash-secondary">
           {notice ? (
-            <span role="alert" className="text-red-400">{notice}</span>
+            <span role="alert" className="text-dash-error">{notice}</span>
           ) : hasNewer ? (
-            <button type="button" onClick={() => setState(newer)} className="font-semibold text-[#F9A8D4] hover:brightness-110">New version ready. Open it</button>
+            <button type="button" onClick={() => setState(newer)} className="font-semibold text-dash-accent hover:brightness-110">New version ready. Open it</button>
           ) : state.status === 'ready' && state.updating ? (
             <span>Updating for your latest code… {state.build ? `${state.build.percent}%` : ''}</span>
           ) : state.status === 'ready' && state.outdated ? (
             <>
               <span className="hidden sm:inline">Your code has changed since this was made.</span>
-              <button type="button" onClick={update} disabled={requesting} className="font-semibold text-[#F9A8D4] hover:brightness-110 disabled:opacity-60">Update course</button>
+              <button type="button" onClick={update} disabled={requesting} className="font-semibold text-dash-accent hover:brightness-110 disabled:opacity-60">Update course</button>
             </>
           ) : (
             <span className="truncate font-mono">{repo}</span>
@@ -169,7 +168,7 @@ export default function LearnPage() {
 
       {state.status === 'none' && (
         <Panel title="Could you explain this repo in an interview?">
-          <p>We&apos;ll read the code in <span className="font-mono text-[#F5F3EA]">{repo}</span> and turn it into short lessons with quizzes.</p>
+          <p>We&apos;ll read the code in <span className="font-mono text-dash-text">{repo}</span> and turn it into short lessons with quizzes.</p>
           <button type="button" className={primaryButton} onClick={build} disabled={requesting}>{requesting ? 'Starting…' : 'Teach me'}</button>
         </Panel>
       )}
@@ -177,15 +176,15 @@ export default function LearnPage() {
       {state.status === 'building' && (
         <Panel title="Building your course">
           <div>
-            <div className="flex items-baseline justify-between gap-4 text-[#F5F3EA]">
+            <div className="flex items-baseline justify-between gap-4 text-dash-text">
               <span>{state.build?.label ?? 'Getting your code from GitHub'}</span>
-              <span className="tabular-nums font-semibold text-[#F9A8D4]">{state.build?.percent ?? 3}%</span>
+              <span className="tabular-nums font-semibold text-dash-accent">{state.build?.percent ?? 3}%</span>
             </div>
-            <div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.build?.percent ?? 3} className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#1E2A3D]">
-              <div className="h-full rounded-full bg-[#F9A8D4] transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: `${state.build?.percent ?? 3}%` }} />
+            <div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.build?.percent ?? 3} className="mt-3 h-1.5 overflow-hidden rounded-full bg-dash-line">
+              <div className="h-full rounded-full bg-dash-accent transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: `${state.build?.percent ?? 3}%` }} />
             </div>
           </div>
-          <p>This takes about two minutes. You can leave this page. The course will be waiting in Interview prep.</p>
+          <p>This takes about two minutes. You can leave this page. The course will be waiting in Interview Prep.</p>
         </Panel>
       )}
 

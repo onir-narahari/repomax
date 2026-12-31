@@ -65,18 +65,18 @@ export default function ErrorBanner({ code, onDismiss }: Props) {
   return (
     <div
       role="alert"
-      className="overflow-hidden rounded-2xl border border-red-400/20 bg-gradient-to-br from-red-500/[0.1] to-red-600/[0.04] px-5 py-4 backdrop-blur-sm"
+      className="overflow-hidden rounded-2xl border border-red-200 bg-red-50 px-5 py-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-red-300/90">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-dash-error">
             {msg.title}
           </p>
-          <p className="text-sm leading-relaxed text-red-100/70">{msg.detail}</p>
+          <p className="text-sm leading-relaxed text-dash-text">{msg.detail}</p>
         </div>
         <button
           onClick={onDismiss}
-          className="mt-0.5 shrink-0 rounded-lg border border-red-400/15 bg-red-400/[0.08] px-2 py-1 text-xs text-red-300/60 transition hover:border-red-400/25 hover:text-red-200 focus:outline-none focus:ring-2 focus:ring-red-400/25"
+          className="mt-0.5 shrink-0 rounded-lg border border-red-200 bg-white px-2 py-1 text-xs text-dash-error transition hover:border-red-300 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400/25"
           aria-label="Dismiss error"
         >
           ✕

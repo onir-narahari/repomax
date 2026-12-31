@@ -26,32 +26,25 @@ export const heroOverlapPad = 'pt-28 sm:pt-32 lg:pt-36'
 export const heroFormMax = 'w-full max-w-[420px]'
 
 export const sectionLabel =
-  'text-[10px] font-mono uppercase tracking-[0.15em] text-[#8A8F9C] mb-4'
+  'text-[10px] font-mono uppercase tracking-[0.15em] text-dash-muted mb-4'
 
-/** Base near-black — hero / page default. Premium dark, not navy-SaaS-blue. */
-export const navyBase = '#0A0A0F'
-
-/**
- * Section shade ladder — same near-black family, stepped lightness only.
- * Hero/README → features (lifted) → testimonials (deeper) → footer (anchor)
- */
-export const featuresSectionBg = 'bg-[#0D0D12]'
-export const featuresSectionBorder = 'border-white/[0.08]'
-export const testimonialsSectionBg = 'bg-[#08080B]'
-export const testimonialsSectionBorder = 'border-white/[0.06]'
-export const footerSectionBg = 'bg-[#050506]'
+/** Sections alternate between the page colour and white. */
+export const featuresSectionBg = 'bg-dash-bg'
+export const featuresSectionBorder = 'border-dash-line'
+export const testimonialsSectionBg = 'bg-dash-surface'
+export const testimonialsSectionBorder = 'border-dash-line'
+export const footerSectionBg = 'bg-dash-bg'
 
 /** Shared accents — one system across all sections */
-export const landingAccent = '#EC4899'
 export const landingAccentLabel =
-  'text-[10px] font-mono uppercase tracking-[0.14em] text-[#EC4899]'
+  'text-[10px] font-mono uppercase tracking-[0.14em] text-dash-accent'
 export const landingTag =
-  'font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8F9C]'
+  'font-mono text-[10px] uppercase tracking-[0.12em] text-dash-muted'
 export const landingSurface =
-  'rounded-xl border border-white/[0.08] bg-[#111114] shadow-[0_12px_40px_rgba(0,0,0,0.4)]'
-export const landingTextSecondary = 'text-[#C7CAD1]'
-export const landingTextMuted = 'text-[#8A8F9C]'
-export const landingMeta = 'font-mono text-[10px] text-[#8A8F9C]'
+  'rounded-xl border border-dash-line bg-dash-surface shadow-lg shadow-black/5'
+export const landingTextSecondary = 'text-dash-secondary'
+export const landingTextMuted = 'text-dash-muted'
+export const landingMeta = 'font-mono text-[10px] text-dash-muted'
 
 export const sectionYCompact = 'py-14 sm:py-16'
 

@@ -61,24 +61,24 @@ export default function GitHubRepoPicker({ username, onSelectRepo, excludeUrl, t
   const visibleRepos = repos?.filter((r) => r.htmlUrl !== excludeUrl) ?? null
 
   return (
-    <div className="rounded-2xl border border-[#242B3A] bg-[#0D111C] p-5 shadow-[0_20px_48px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)]">
+    <div className="rounded-2xl border border-dash-line bg-dash-surface p-5 shadow-sm shadow-black/5">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-[#F5F3EA]">{title}</p>
-        <span className="rounded-full border border-[#1E2A3D] bg-[#111827] px-2 py-0.5 font-mono text-[10px] text-[#7AA7FF]">@{username}</span>
+        <p className="text-sm font-semibold text-dash-text">{title}</p>
+        <span className="rounded-full border border-dash-line bg-dash-hover px-2 py-0.5 font-mono text-[10px] text-dash-accent">@{username}</span>
       </div>
 
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-4 text-sm text-dash-error">{error}</p>}
 
       {!error && visibleRepos === null && (
         <div className="mt-4 space-y-2">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-[52px] animate-pulse rounded-xl border border-[#1E2A3D] bg-[#090D16]" />
+            <div key={i} className="h-[52px] animate-pulse rounded-xl border border-dash-line bg-dash-surface" />
           ))}
         </div>
       )}
 
       {visibleRepos !== null && visibleRepos.length === 0 && (
-        <p className="mt-4 text-sm text-[#687386]">No other public repos found on your GitHub account yet.</p>
+        <p className="mt-4 text-sm text-dash-muted">No other public repos found on your GitHub account yet.</p>
       )}
 
       {visibleRepos !== null && visibleRepos.length > 0 && (
@@ -88,18 +88,18 @@ export default function GitHubRepoPicker({ username, onSelectRepo, excludeUrl, t
               key={repo.name}
               type="button"
               onClick={() => onSelectRepo(repo.htmlUrl)}
-              className="flex w-full items-center justify-between rounded-xl border border-[#1E2A3D] bg-[#090D16] px-4 py-3 text-left transition hover:border-[#7AA7FF]/40"
+              className="flex w-full items-center justify-between rounded-xl border border-dash-line bg-dash-surface px-4 py-3 text-left transition hover:border-dash-accent/40"
             >
               <div className="min-w-0">
-                <p className="truncate font-mono text-sm font-medium text-[#F5F3EA]">{repo.name}</p>
-                <p className="mt-0.5 flex items-center gap-2 text-[11px] text-[#687386]">
+                <p className="truncate font-mono text-sm font-medium text-dash-text">{repo.name}</p>
+                <p className="mt-0.5 flex items-center gap-2 text-[11px] text-dash-muted">
                   {repo.language && (
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${LANGUAGE_COLORS[repo.language] ?? 'bg-[#687386]'}`} />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${LANGUAGE_COLORS[repo.language] ?? 'bg-dash-muted'}`} />
                   )}
                   <span className="truncate">{repo.language ? `${repo.language} · ` : ''}updated {fmtUpdated(repo.updatedAt)}</span>
                 </p>
               </div>
-              <span className="shrink-0 rounded-lg bg-[#7AA7FF]/15 px-3 py-1.5 text-xs font-semibold text-[#7AA7FF]">Score →</span>
+              <span className="shrink-0 rounded-lg bg-dash-accent/15 px-3 py-1.5 text-xs font-semibold text-dash-accent">Score →</span>
             </button>
           ))}
         </div>
@@ -109,13 +109,13 @@ export default function GitHubRepoPicker({ username, onSelectRepo, excludeUrl, t
         <button
           type="button"
           onClick={() => router.push('/profile?view=repos')}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#1E2A3D] py-2 text-xs font-medium text-[#7AA7FF] transition hover:border-[#334155]"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-dash-line py-2 text-xs font-medium text-dash-accent transition hover:border-dash-control"
         >
           View {visibleRepos.length - VISIBLE_CAP} more repos
         </button>
       )}
 
-      <p className="mt-4 text-center text-[11px] text-[#3D4A60]">Only your own public repos ever show up here.</p>
+      <p className="mt-4 text-center text-[11px] text-dash-muted">Only your own public repos ever show up here.</p>
     </div>
   )
 }

@@ -125,10 +125,10 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
   return (
     <div className="mx-auto w-full max-w-5xl">
       <div className="mb-6">
-        <h2 className="text-lg font-semibold text-[#F5F3EA]">
+        <h2 className="text-lg font-semibold text-dash-text">
           {mode === 'edit' ? 'Edit your projects' : 'Confirm your projects'}
         </h2>
-        <p className="mt-1 text-sm text-[#687386]">
+        <p className="mt-1 text-sm text-dash-muted">
           {mode === 'edit'
             ? 'Update which repos we match jobs against.'
             : nothingToPrune
@@ -137,12 +137,12 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
         </p>
       </div>
 
-      {candidateError && <p className="mb-4 text-sm text-red-400">{candidateError}</p>}
+      {candidateError && <p className="mb-4 text-sm text-dash-error">{candidateError}</p>}
 
       {loadingDefaults ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="h-[120px] animate-pulse rounded-xl border border-[#1E2A3D] bg-[#090D16]" />
+            <div key={i} className="h-[120px] animate-pulse rounded-xl border border-dash-line bg-dash-surface" />
           ))}
         </div>
       ) : (
@@ -157,25 +157,25 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
                 onClick={() => toggleRepo(repo.name)}
                 aria-pressed={checked}
                 className={`group relative flex w-full flex-col rounded-xl border p-5 text-left transition ${
-                  checked ? 'border-[#22C55E]/45 bg-[#0F1420]' : 'border-[#1E2A3D] bg-[#0D111C] hover:border-[#334155] hover:bg-[#0F1420]'
+                  checked ? 'border-dash-accent/45 bg-dash-surface' : 'border-dash-line bg-dash-surface hover:border-dash-control hover:bg-dash-surface'
                 }`}
               >
                 <span
                   className={`absolute right-4 top-4 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
-                    checked ? 'border-[#22C55E] bg-[#22C55E]/20' : 'border-[#334155]'
+                    checked ? 'border-dash-accent bg-dash-accent/20' : 'border-dash-control'
                   }`}
                 >
-                  {checked && <Check className="h-3 w-3 text-[#22C55E]" strokeWidth={3} />}
+                  {checked && <Check className="h-3 w-3 text-dash-accent" strokeWidth={3} />}
                 </span>
-                <p className="truncate pr-8 font-mono text-sm font-medium text-[#F5F3EA]">{repo.name}</p>
-                <p className="mt-2 flex items-center gap-2 text-xs text-[#687386]">
+                <p className="truncate pr-8 font-mono text-sm font-medium text-dash-text">{repo.name}</p>
+                <p className="mt-2 flex items-center gap-2 text-xs text-dash-muted">
                   {repo.language && (
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${LANGUAGE_COLORS[repo.language] ?? 'bg-[#687386]'}`} />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${LANGUAGE_COLORS[repo.language] ?? 'bg-dash-muted'}`} />
                   )}
                   <span className="truncate">{repo.language ? `${repo.language} · ` : ''}updated {fmtUpdated(repo.updatedAt)}</span>
                 </p>
                 {suggested && (
-                  <span className="mt-5 inline-flex w-fit items-center gap-1 rounded-lg border border-[#7AA7FF]/25 bg-[#7AA7FF]/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[#7AA7FF]">
+                  <span className="mt-5 inline-flex w-fit items-center gap-1 rounded-lg border border-dash-accent/25 bg-dash-accent/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-dash-accent">
                     Suggested
                   </span>
                 )}
@@ -185,14 +185,14 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
         </div>
       )}
 
-      {submitError && <p className="mt-4 text-sm text-red-400">{submitError}</p>}
+      {submitError && <p className="mt-4 text-sm text-dash-error">{submitError}</p>}
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="text-xs text-[#3D4A60]">
+        <div className="text-xs text-dash-muted">
           <span>{selected.size} selected</span>
           {mode === 'onboarding' && buildStatus === 'pending' && (
-            <span className="ml-2 inline-flex items-center gap-1.5 text-[#7AA7FF]">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#7AA7FF]" />
+            <span className="ml-2 inline-flex items-center gap-1.5 text-dash-accent">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-dash-accent" />
               Analyzing your projects…
             </span>
           )}
@@ -202,7 +202,7 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-lg border border-[#1E2A3D] px-4 py-2 text-sm font-medium text-[#9AA3B5] transition hover:border-[#334155] hover:text-[#F5F3EA]"
+              className="rounded-lg border border-dash-line px-4 py-2 text-sm font-medium text-dash-secondary transition hover:border-dash-control hover:text-dash-text"
             >
               Cancel
             </button>
@@ -211,7 +211,7 @@ export default function JobsOnboardingConfirm({ mode, githubRepos, initialRepoNa
             type="button"
             onClick={handleConfirm}
             disabled={loadingDefaults || submitting}
-            className="rounded-lg bg-[#F5F3EA] px-5 py-2 text-sm font-semibold text-[#070A12] transition hover:bg-white disabled:opacity-50"
+            className="rounded-lg bg-dash-accent px-5 py-2 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover disabled:opacity-50"
           >
             {submitting ? 'Saving…' : 'Confirm'}
           </button>

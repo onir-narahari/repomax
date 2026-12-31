@@ -5,16 +5,16 @@ import HeroUiCollage from '@/components/hero/HeroUiCollage'
 export default function HeroBackground() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      <div className="absolute inset-0 bg-[#0A0A0F]" />
+      <div className="absolute inset-0 bg-dash-bg" />
 
-      {/* Ghosted product-UI collage — scattered repo scores, job matches, gap flags */}
+      {/* Ghosted product-UI collage — scattered repo scores, interview questions, gap flags */}
       <HeroUiCollage />
 
       {/* Top fade — keeps nav legible against the collage */}
       <div
         className="absolute inset-x-0 top-0 h-32"
         style={{
-          background: 'linear-gradient(to bottom, rgba(10,10,15,0.9) 0%, transparent 100%)',
+          background: 'linear-gradient(to bottom, var(--color-dash-bg) 0%, transparent 100%)',
         }}
       />
 
@@ -22,7 +22,7 @@ export default function HeroBackground() {
       <div
         className="absolute inset-x-0 bottom-0 h-40"
         style={{
-          background: 'linear-gradient(to top, rgba(10,10,15,0.95) 0%, transparent 100%)',
+          background: 'linear-gradient(to top, var(--color-dash-bg) 0%, transparent 100%)',
         }}
       />
 

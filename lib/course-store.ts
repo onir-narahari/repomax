@@ -100,7 +100,7 @@ export type LimitCode = 'FREE_USED' | 'TRY_TOMORROW' | 'SITE_FULL'
 interface CourseRequest { id: string; created_at: string; refunded: boolean }
 
 /** Is this request among the first `limit`? Goes by order, so two clicks at once let one through, not none. */
-const within = (rows: CourseRequest[], id: string, limit: number) =>
+export const within = (rows: Array<Pick<CourseRequest, 'id' | 'created_at'>>, id: string, limit: number) =>
   [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).findIndex((r) => r.id === id) < limit
 
 /** Uses up one new course, or says which limit is in the way. Writes first and counts after, so clicks at the same moment see each other. */
