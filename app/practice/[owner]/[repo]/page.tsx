@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import posthog from 'posthog-js'
 import { ArrowLeft } from 'lucide-react'
 import AuthModal from '@/components/AuthModal'
+import BuildSteps, { useTimedStep } from '@/components/BuildSteps'
 import PracticeQuestion from '@/components/PracticeQuestion'
 import PracticeResults from '@/components/PracticeResults'
 import { focusRing, lead, pageTitle, primaryButton, secondaryButton } from '@/components/dashboard-styles'
@@ -29,6 +30,44 @@ const MESSAGES: Record<string, string> = {
 type Phase = 'loading' | 'signed-out' | 'load-failed' | 'open'
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
+async function post(url: string, body?: unknown) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
+  const data = await res?.json().catch(() => null)
+  if (res?.ok && data?.practice) return data.practice as PracticeView
+  return (data?.error as string) ?? 'UNKNOWN'
+}
+
+const RULES = (
+  <ul className="list-disc space-y-1.5 pl-5 text-[15px] leading-6 text-dash-secondary">
+    <li>Each question stays hidden until you&apos;re ready.</li>
+    <li>Then you have two minutes to speak or type. You get two tries.</li>
+    <li>At the end you see your score and what you missed.</li>
+  </ul>
+)
+
+function Writing() {
+  const step = useTimedStep([4, 9])
+  return (
+    <>
+      <h1 className={pageTitle}>Setting up your interview</h1>
+      <p className={lead}>Three questions about your project. This usually takes about 15 seconds.</p>
+      <div className="mt-8"><BuildSteps active={step} steps={[{ name: 'Read your code' }, { name: 'Pick what an interviewer would ask' }, { name: 'Write your three questions' }]} /></div>
+      <h2 className="mb-3 mt-10 border-t border-dash-line pt-8 text-lg font-semibold leading-7">How it works</h2>
+      {RULES}
+    </>
+  )
+}
+
+function Grading() {
+  const step = useTimedStep([3, 8])
+  return (
+    <>
+      <h1 className={pageTitle}>Grading your answers</h1>
+      <div className="mt-8"><BuildSteps active={step} steps={[{ name: 'Read what you said' }, { name: 'Check it against your code' }, { name: 'Write your feedback' }]} /></div>
+    </>
+  )
+}
+
 export default function PracticePage() {
   const params = useParams<{ owner: string; repo: string }>()
   const repo = `${params.owner}/${params.repo}`
@@ -49,35 +88,16 @@ export default function PracticePage() {
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/practice?repo=${encodeURIComponent(repo)}`).catch(() => null)
-    if (res?.status === 401) return setPhase('signed-out')
+    if (res?.status === 401) { setPhase('signed-out'); return null }
     const body = res?.ok ? ((await res.json().catch(() => null)) as ({ practice: PracticeView | null } & Allowance) | null) : null
-    if (!body) return setPhase((now) => (now === 'loading' ? 'load-failed' : now)) // a missed poll isn't worth interrupting anyone for
+    if (!body) { setPhase((now) => (now === 'loading' ? 'load-failed' : now)); return null } // a missed poll isn't worth interrupting anyone for
     show(body.practice)
     setAllowance({ nextAt: body.nextAt, usedOn: body.usedOn })
     setPhase('open')
+    return body
   }, [repo, show])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- only sets state once the request returns
-    void load()
-  }, [load])
-
-  // Reopened while the questions or the grade were still being made.
-  const waiting = !busy && (practice?.status === 'writing' || practice?.status === 'grading')
-  useEffect(() => {
-    if (!waiting) return
-    const timer = setInterval(() => void load(), POLL_MS)
-    return () => clearInterval(timer)
-  }, [waiting, load])
-
-  const post = async (url: string, body?: unknown) => {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }).catch(() => null)
-    const data = await res?.json().catch(() => null)
-    if (res?.ok && data?.practice) return data.practice as PracticeView
-    return (data?.error as string) ?? 'UNKNOWN'
-  }
-
-  const start = async () => {
+  const start = useCallback(async () => {
     setBusy('starting')
     setError('')
     posthog.capture('practice_requested', { repo })
@@ -93,7 +113,30 @@ export default function PracticePage() {
       return void load()
     }
     setError(MESSAGES[made] ?? "Something went wrong and we couldn't write your questions. This try doesn't count.")
-  }
+  }, [repo, show, load])
+
+  const open = useCallback(async () => {
+    const body = await load()
+    // "Test me" links here with ?start=1, so the student isn't asked twice.
+    const url = new URL(window.location.href)
+    if (!body || !url.searchParams.has('start')) return
+    url.searchParams.delete('start')
+    window.history.replaceState(null, '', url)
+    if (!body.practice && !body.nextAt) await start()
+  }, [load, start])
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only sets state once the request returns
+    void open()
+  }, [open])
+
+  // Reopened while the questions or the grade were still being made.
+  const waiting = !busy && (practice?.status === 'writing' || practice?.status === 'grading')
+  useEffect(() => {
+    if (!waiting) return
+    const timer = setInterval(() => void load(), POLL_MS)
+    return () => clearInterval(timer)
+  }, [waiting, load])
 
   const grade = async (id: string) => {
     setBusy('grading')
@@ -140,7 +183,7 @@ export default function PracticePage() {
         {phase === 'load-failed' && (
           <>
             <h1 className={pageTitle}>We couldn&apos;t load this page</h1>
-            <button type="button" onClick={() => { setPhase('loading'); void load() }} className={`mt-7 ${primaryButton}`}>Try again</button>
+            <button type="button" onClick={() => { setPhase('loading'); void open() }} className={`mt-7 ${primaryButton}`}>Try again</button>
           </>
         )}
 
@@ -152,21 +195,9 @@ export default function PracticePage() {
           </>
         )}
 
-        {phase === 'open' && status === 'writing' && (
-          <div role="status">
-            <h1 className={pageTitle}>Reading your code</h1>
-            <p className={lead}>We&apos;re writing three questions about this project. It usually takes about 15 seconds.</p>
-            <div className="mt-8 h-1.5 w-full max-w-sm animate-pulse rounded-full bg-dash-accent/40 motion-reduce:animate-none" />
-          </div>
-        )}
+        {phase === 'open' && status === 'writing' && <Writing />}
 
-        {phase === 'open' && status === 'grading' && (
-          <div role="status">
-            <h1 className={pageTitle}>Grading your answers</h1>
-            <p className={lead}>We&apos;re checking what you said against your code.</p>
-            <div className="mt-8 h-1.5 w-full max-w-sm animate-pulse rounded-full bg-dash-accent/40 motion-reduce:animate-none" />
-          </div>
-        )}
+        {phase === 'open' && status === 'grading' && <Grading />}
 
         {phase === 'open' && !status && (allowance.nextAt ? (
           <>
@@ -181,14 +212,9 @@ export default function PracticePage() {
           <>
             <h1 className={pageTitle}>Can you explain this project?</h1>
             <p className={lead}>Three questions an interviewer could ask about <span className="break-words font-mono text-dash-text">{repo}</span>, one at a time.</p>
-            <ul className="mt-6 list-disc space-y-1.5 pl-5 text-[15px] leading-6 text-dash-secondary">
-              <li>Each question stays hidden until you&apos;re ready.</li>
-              <li>Then you have two minutes to speak or type. You get two tries.</li>
-              <li>At the end you see your score and what you missed.</li>
-            </ul>
+            <div className="mt-6">{RULES}</div>
             {error && <p role="alert" className="mt-6 text-[15px] leading-6 text-dash-error">{error}</p>}
             <button type="button" onClick={start} className={`mt-8 w-full sm:w-auto ${primaryButton}`}>{error ? 'Try again' : 'Start practice'}</button>
-            <p className="mt-3 text-center text-[13px] leading-5 text-dash-muted sm:text-left">One free practice a week. OpenAI turns your speech into text, and we don&apos;t keep recordings.</p>
           </>
         ))}
 
@@ -219,7 +245,7 @@ export default function PracticePage() {
         )}
       </div>
 
-      {showAuth && <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => { setShowAuth(false); setPhase('loading'); void load() }} />}
+      {showAuth && <AuthModal onClose={() => setShowAuth(false)} onSuccess={() => { setShowAuth(false); setPhase('loading'); void open() }} />}
     </main>
   )
 }

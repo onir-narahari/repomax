@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation'
 import posthog from 'posthog-js'
 import { ArrowLeft } from 'lucide-react'
 import AuthModal from '@/components/AuthModal'
+import CourseBuild from '@/components/CourseBuild'
 import LessonFrame from '@/components/LessonFrame'
 import ProPaywall from '@/components/ProPaywall'
 import { primaryButton as button } from '@/components/dashboard-styles'
@@ -36,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   REPO_BLOCKED: 'GitHub has blocked access to that repo.',
   NO_SOURCE_CODE: "We couldn't find any source code in that repo.",
   GITHUB_RATE_LIMITED: 'GitHub is limiting us right now. Try again in a few minutes.',
+  TIMED_OUT: "The build stopped before it finished. It didn't use up your free course, so try again.",
   GITHUB_ERROR: "GitHub didn't respond. Try again in a minute.",
 }
 const TOMORROW = ['TRY_TOMORROW', 'SITE_FULL'] // trying again today won't help
@@ -173,20 +175,7 @@ export default function LearnPage() {
         </Panel>
       )}
 
-      {state.status === 'building' && (
-        <Panel title="Building your course">
-          <div>
-            <div className="flex items-baseline justify-between gap-4 text-dash-text">
-              <span>{state.build?.label ?? 'Getting your code from GitHub'}</span>
-              <span className="tabular-nums font-semibold text-dash-accent">{state.build?.percent ?? 3}%</span>
-            </div>
-            <div role="progressbar" aria-label="Course progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.build?.percent ?? 3} className="mt-3 h-1.5 overflow-hidden rounded-full bg-dash-line">
-              <div className="h-full rounded-full bg-dash-accent transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: `${state.build?.percent ?? 3}%` }} />
-            </div>
-          </div>
-          <p>This takes about two minutes. You can leave this page. The course will be waiting in Interview Prep.</p>
-        </Panel>
-      )}
+      {state.status === 'building' && <CourseBuild repo={repo} build={state.build ?? null} />}
 
       {state.status === 'failed' && state.error === 'FREE_USED' && <ProPaywall repo={repo} />}
 

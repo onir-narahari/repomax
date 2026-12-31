@@ -22,6 +22,11 @@ export interface CourseRow {
 export interface BuildProgress {
   percent: number
   label: string
+  // What the wait screen shows, filled in as the job learns it.
+  files?: string[]
+  fileCount?: number
+  about?: { does: string; parts: Array<{ name: string; job: string }> }
+  lessons?: Array<{ title: string; state?: 'writing' | 'checking' | 'done' }>
 }
 
 const COLUMNS = 'repo, commit_sha, status, course, error, build, updated_at'
@@ -73,7 +78,7 @@ export async function saveCourse(
   if (error) throw new Error(`repo_courses write failed: ${error.message}`)
 }
 
-/** Tells the wait screen how far the job is. Never fails the job, and never touches a course that's finished or failed. */
+/** Tells the wait screen how far the job is. Replaces the last report. Never fails the job, and never touches a course that's finished or failed. */
 export async function reportBuild(owner: string, repo: string, sha: string, build: BuildProgress): Promise<void> {
   const { error } = await createAdminClient()
     .from('repo_courses')
