@@ -3,8 +3,8 @@ import PracticeDemo from '@/components/PracticeDemo'
 import { featuresSectionBg, featuresSectionBorder, sectionX } from '@/lib/landing-layout'
 
 const MODES = [
-  { name: 'Teach me', text: 'Your code, explained one line at a time.', Demo: () => <LessonDemo place="landing" /> },
-  { name: 'Test me', text: 'Answer out loud. We check it against your code.', Demo: PracticeDemo },
+  { name: 'Teach me', text: 'Learn your repo inside out, one line at a time.', Demo: () => <LessonDemo place="landing" /> },
+  { name: 'Test me', text: 'A mock interview on your own code.', Demo: PracticeDemo },
 ]
 
 /** Interview Prep on the landing page: both modes side by side, playable, on the same example project. */

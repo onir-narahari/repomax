@@ -79,6 +79,22 @@ describe('course API', () => {
     expect(db.tables.repo_courses[0].build).toBeNull()
   })
 
+  it('lets a student try again, still free, when a build was never picked up', async () => {
+    await ask('sam/recipes')
+    db.tables.repo_courses[0].updated_at = new Date(Date.now() - 4 * 60_000).toISOString()
+    expect(await read('sam/recipes')).toEqual({ status: 'failed', error: 'TIMED_OUT' })
+    expect(await ask('sam/recipes')).toEqual({ code: 202, status: 'building' })
+    expect(mocks.send).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps waiting for a slow build that has reported in', async () => {
+    await ask('sam/recipes')
+    await reportBuild('sam', 'recipes', 'sha1', { percent: 7, label: 'Reading 9 files' })
+    db.tables.repo_courses[0].updated_at = new Date(Date.now() - 4 * 60_000).toISOString()
+    expect(await ask('sam/recipes')).toEqual({ code: 202, status: 'building' })
+    expect(mocks.send).toHaveBeenCalledTimes(1)
+  })
+
   const daysPass = () => { for (const r of db.tables.course_requests) r.created_at = new Date(Date.now() - 25 * 3_600_000).toISOString() }
 
   it('gives each student one new course, ever', async () => {

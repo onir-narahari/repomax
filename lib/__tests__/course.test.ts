@@ -231,7 +231,7 @@ describe('course store', () => {
 
   it('stops waiting on a run that died', async () => {
     const { isStale } = await import('@/lib/course-store')
-    const row = { repo: 'a/b', commit_sha: 'x', status: 'generating' as const, course: null, error: null }
+    const row = { repo: 'a/b', commit_sha: 'x', status: 'generating' as const, course: null, error: null, build: null }
     expect(isStale({ ...row, updated_at: new Date().toISOString() })).toBe(false)
     expect(isStale({ ...row, updated_at: new Date(Date.now() - 3_600_000).toISOString() })).toBe(true)
   })

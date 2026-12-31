@@ -27,9 +27,11 @@ export interface BuildProgress {
 const COLUMNS = 'repo, commit_sha, status, course, error, build, updated_at'
 // A run that died without reporting back stops blocking a new try after this.
 const STALE_MS = 20 * 60 * 1000
+// The first report comes within seconds, so a run with none by now was never picked up.
+const NEVER_STARTED_MS = 3 * 60 * 1000
 
-type RowState = Pick<CourseRow, 'status' | 'updated_at'>
-export const isStale = (row: RowState) => row.status === 'generating' && Date.now() - Date.parse(row.updated_at) > STALE_MS
+type RowState = Pick<CourseRow, 'status' | 'updated_at' | 'build'>
+export const isStale = (row: RowState) => row.status === 'generating' && Date.now() - Date.parse(row.updated_at) > (row.build ? STALE_MS : NEVER_STARTED_MS)
 export const isBuilding = (row: RowState) => row.status === 'generating' && !isStale(row)
 export const courseId = (row: Pick<CourseRow, 'commit_sha'>) => `${COURSE_VERSION}:${row.commit_sha}`
 
