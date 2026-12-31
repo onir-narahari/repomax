@@ -327,7 +327,7 @@ export default function RepoScoreCard({ score, repoUrl, onRescore, aside, dashbo
               posthog.capture('repo_rescore_clicked', { repo_url: repoUrl })
               onRescore()
             }}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-dash-accent px-5 py-2.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-dash-accent/25"
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-dash-accent px-5 py-2.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-dash-accent/25"
           >
             <RotateCw className="h-3.5 w-3.5" />
             Re-score this repo

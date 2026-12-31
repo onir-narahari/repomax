@@ -41,7 +41,7 @@ export default function LandingHero() {
             </p>
 
             <div className="anim-in mt-8 sm:mt-9" style={{ animationDelay: '210ms' }}>
-              <HeroGithubCta size="lg" />
+              <HeroGithubCta size="lg" align="left" />
             </div>
           </div>
         </div>

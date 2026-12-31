@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import posthog from 'posthog-js'
 import { Check } from 'lucide-react'
+import { primaryButton } from '@/components/dashboard-styles'
 
 const PRICE = '$19 a month'
 const PERKS = ['15 new courses a month', 'Practice interviews on your own code', 'See which parts you still get wrong']
@@ -34,7 +35,7 @@ export default function ProPaywall({ repo }: { repo: string }) {
             <button
               type="button"
               onClick={() => { posthog.capture('paywall_clicked', { repo, price: PRICE }); setAsked(true) }}
-              className="w-full rounded-xl bg-dash-accent px-6 py-3 text-sm font-semibold text-dash-bg transition hover:brightness-110"
+              className={`w-full ${primaryButton}`}
             >
               Get Pro for {PRICE}
             </button>

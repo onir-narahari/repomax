@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
+import { useRouter } from 'next/navigation'
 import posthog from 'posthog-js'
 import type { Progress } from '@/lib/course-store'
 import type { Lesson } from '@/lib/lesson'
@@ -19,6 +20,7 @@ interface Props {
  * the two only talk by message: we send the lesson, it reports progress back.
  */
 export default function LessonFrame({ repo, courseId, lesson, progress }: Props) {
+  const router = useRouter()
   const frame = useRef<HTMLIFrameElement>(null)
   // The starting point only. Later progress lives in the frame.
   const initial = useRef({ lesson, progress })
@@ -47,6 +49,10 @@ export default function LessonFrame({ repo, courseId, lesson, progress }: Props)
         target.postMessage({ type: 'lesson:start', ...initial.current }, '*')
         posthog.capture('course_opened', { repo })
       }
+      if (e.data?.type === 'lesson:test') {
+        posthog.capture('prep_repo_clicked', { repo, action: 'Test me', from: 'course' })
+        router.push(`/practice/${repo}`)
+      }
       if (e.data?.type === 'lesson:progress') {
         const { progress, lessonsDone, lessonsTotal } = e.data
         if (lessonsDone > done) {
@@ -69,7 +75,7 @@ export default function LessonFrame({ repo, courseId, lesson, progress }: Props)
       window.removeEventListener('pagehide', save)
       save()
     }
-  }, [repo, courseId])
+  }, [repo, courseId, router])
 
   return <iframe ref={frame} title={`Lessons for ${repo}`} sandbox="allow-scripts" className="min-h-0 w-full flex-1 border-0" />
 }

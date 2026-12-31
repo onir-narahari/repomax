@@ -32,6 +32,10 @@ const trackClick = (repo: string, action: string, from: string) => posthog.captu
 const shortName = (item: PrepRepo) => item.github?.name ?? item.repo // someone else's repo keeps its owner
 const isUnfinished = ({ course: c }: PrepRepo) => c?.status === 'ready' && (c.lessonsTotal === null || c.lessonsDone < c.lessonsTotal)
 
+// On a phone the two buttons share a line under the repo. Test me can't go inside the row's link, so it's placed over the gap left for it.
+const stacked = 'max-sm:flex-col max-sm:items-stretch max-sm:gap-3'
+const besideAction = 'max-sm:absolute max-sm:bottom-3 max-sm:right-0 max-sm:w-[calc(50%-4px)]'
+
 function RepoMeta({ github }: { github?: GitHubUserRepo }) {
   if (!github) return null
   return (
@@ -55,17 +59,17 @@ function PrepRepoRow({ item, from, primary = false }: { item: PrepRepo; from: st
   const { note, action, start } = cardState(item)
   const noteColor = item.course?.status === 'failed' ? 'text-dash-error' : 'text-dash-secondary'
   return (
-    <li className="flex flex-col pb-3 sm:flex-row sm:items-center sm:gap-5 sm:pb-0">
-      <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, from)} className={`min-w-0 flex-1 ${row}`}>
+    <li className="relative flex flex-col sm:flex-row sm:items-center sm:gap-5">
+      <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, from)} className={`min-w-0 flex-1 ${row} ${stacked}`}>
         <span className="min-w-0 flex-1">
           <span className={`block ${repoName}`}>{shortName(item)}</span>
           <RepoMeta github={item.github} />
           {note && <span className={`mt-1 block text-[13px] leading-5 sm:hidden ${noteColor}`}>{note}</span>}
         </span>
         {note && <span className={`hidden shrink-0 text-[13px] sm:block ${noteColor}`}>{note}</span>}
-        <span className={`${primary ? rowActionPrimary : rowAction} sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
+        <span className={`${primary ? rowActionPrimary : rowAction} max-sm:w-[calc(50%-4px)] sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
       </Link>
-      <TestLink item={item} className="self-end sm:self-auto" />
+      <TestLink item={item} className={besideAction} />
     </li>
   )
 }
@@ -74,21 +78,21 @@ function PrepRepoRow({ item, from, primary = false }: { item: PrepRepo; from: st
 function SuggestedRepo({ item, primary }: { item: PrepRepo; primary: boolean }) {
   const { action, start } = cardState(item)
   return (
-    <li className="flex flex-col pb-3 sm:flex-row sm:items-center sm:gap-5 sm:pb-0 cards:relative cards:items-stretch">
+    <li className="relative flex flex-col sm:flex-row sm:items-center sm:gap-5 cards:items-stretch">
       <Link
         href={learnHref(item.repo, start)}
         prefetch={false}
         onClick={() => trackClick(item.repo, action, 'suggested')}
-        className={`min-w-0 flex-1 ${row} cards:mx-0 cards:flex-col cards:items-start cards:gap-5 cards:rounded-xl cards:border cards:border-dash-line cards:bg-dash-surface cards:p-5 cards:hover:border-dash-control cards:hover:bg-dash-hover`}
+        className={`min-w-0 flex-1 ${row} ${stacked} cards:mx-0 cards:flex-col cards:items-start cards:gap-5 cards:rounded-xl cards:border cards:border-dash-line cards:bg-dash-surface cards:p-5 cards:hover:border-dash-control cards:hover:bg-dash-hover`}
       >
         <span className="min-w-0 flex-1 cards:w-full">
           <span className={`block ${repoName}`}>{shortName(item)}</span>
           <RepoMeta github={item.github} />
           {item.github?.description && <span className="mt-3 hidden text-sm leading-5 text-dash-secondary cards:line-clamp-2">{item.github.description}</span>}
         </span>
-        <span className={`${primary ? rowActionPrimary : rowAction} sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
+        <span className={`${primary ? rowActionPrimary : rowAction} max-sm:w-[calc(50%-4px)] sm:w-32`}>{action} <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
       </Link>
-      <TestLink item={item} className="self-end sm:self-auto cards:absolute cards:bottom-5 cards:left-40" />
+      <TestLink item={item} className={`${besideAction} cards:absolute cards:bottom-5 cards:left-40`} />
     </li>
   )
 }
@@ -99,7 +103,7 @@ function ContinuePanel({ item }: { item: PrepRepo }) {
   return (
     <section className={`mt-10 p-5 sm:p-8 ${panel}`}>
       <h2 className={sectionTitle}>{lessonsDone > 0 ? 'Pick up where you left off' : 'Your course is ready'}</h2>
-      <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-4">
+      <div className="mt-5 flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-8">
         <div className="min-w-0 flex-1">
           <p className={repoName}>{shortName(item)}</p>
           <p className="mt-1 text-[13px] leading-5 text-dash-secondary">{note}</p>
@@ -109,10 +113,12 @@ function ContinuePanel({ item }: { item: PrepRepo }) {
             </div>
           )}
         </div>
-        <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, 'started')} className={primaryButton}>
-          {action} <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
-        <TestLink item={item} className="sm:h-13 sm:px-6" />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Link href={learnHref(item.repo, start)} prefetch={false} onClick={() => trackClick(item.repo, action, 'started')} className={primaryButton}>
+            {action} <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <TestLink item={item} className="sm:h-13 sm:px-6" />
+        </div>
       </div>
     </section>
   )
@@ -252,7 +258,7 @@ export default function InterviewPrep({ githubRepos, reposLoading, reposError, s
               <section className="mt-14">
                 <h2 className={sectionTitle}>Try a lesson</h2>
                 <p className={`mb-5 ${lead}`}>Yours will use your own code. This one is an example.</p>
-                <LessonDemo />
+                <LessonDemo place="prep" />
               </section>
             )}
           </FindRepo>

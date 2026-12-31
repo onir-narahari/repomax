@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { sectionMax, sectionX } from '@/lib/landing-layout'
 
@@ -8,12 +9,14 @@ import { sectionMax, sectionX } from '@/lib/landing-layout'
 
 const SCORE = 64
 
+// The categories and maximums the real scorer uses. They add up to SCORE.
 const CATEGORIES = [
-  { label: 'Hook & tagline', val: 8,  max: 20 },
-  { label: 'Demo & proof',   val: 4,  max: 20 },
-  { label: 'Setup clarity',  val: 17, max: 20 },
-  { label: 'Structure',      val: 15, max: 20 },
-  { label: 'Stack context',  val: 12, max: 20 },
+  { label: 'Proof of shipping', val: 5,  max: 15 },
+  { label: 'First impression',  val: 8,  max: 20 },
+  { label: 'Quality signals',   val: 10, max: 15 },
+  { label: 'Documentation',     val: 7,  max: 10 },
+  { label: 'Setup & DX',        val: 17, max: 20 },
+  { label: 'Technical depth',   val: 17, max: 20 },
 ]
 
 function grade(s: number) {
@@ -112,11 +115,11 @@ function ReadmeDoc() {
 
       <p className="text-[12px] leading-relaxed mb-4">
         Turn a public GitHub repo into a <strong>Repo Score</strong> (6 weighted categories) and{' '}
-        <strong>3 resume bullets</strong> grounded in what you actually built.
+        <strong>short lessons</strong> on how your own code works.
       </p>
 
       <h2 className="text-[#1f2328] text-[1.15rem] font-semibold border-b border-[#d0d7de] pb-1.5 mb-2.5 mt-3">Local development</h2>
-      <pre className="bg-[#f6f8fa] border border-[#d0d7de] rounded-md p-2.5 overflow-x-auto mb-2.5">
+      <pre tabIndex={0} className="bg-[#f6f8fa] border border-[#d0d7de] rounded-md p-2.5 overflow-x-auto mb-2.5">
         <code className="text-[#1f2328] text-[11px] font-mono leading-relaxed">{`npm install
 cp .env.example .env.local   # add OPENAI_API_KEY
 npm run dev`}</code>
@@ -136,7 +139,7 @@ npm run dev`}</code>
         </thead>
         <tbody>
           {[
-            ['OPENAI_API_KEY',         'Yes', 'Repo scoring and bullet generation'],
+            ['OPENAI_API_KEY',         'Yes', 'Repo scoring and lessons'],
             ['GITHUB_TOKEN',           'No',  'Higher API rate limits'],
             ['UPSTASH_REDIS_REST_URL', 'No',  'Rate limiting (5 req / 60s per IP)'],
           ].map(([v, r, d]) => (
@@ -153,7 +156,7 @@ npm run dev`}</code>
       <p className="text-[11px] text-[#57606a] mb-2.5">
         Push to GitHub, import at vercel.com, and set your environment variables.
       </p>
-      <pre className="bg-[#f6f8fa] border border-[#d0d7de] rounded-md p-2.5 overflow-x-auto mb-2.5">
+      <pre tabIndex={0} className="bg-[#f6f8fa] border border-[#d0d7de] rounded-md p-2.5 overflow-x-auto mb-2.5">
         <code className="text-[#1f2328] text-[11px] font-mono">{`# One-command deploy:
 npm run deploy`}</code>
       </pre>
@@ -217,12 +220,10 @@ export default function HomeReadmeLiveEdit() {
 
   const { color: gradeColor } = grade(displayScore)
 
-  // Stage 1180, readme 696 → side gap = 242, card 222 → ~18px clear of README edges
+  // Stage 1180, readme 696 → side gap = 242, card 224 → 18px clear of README edges
   const STAGE_W      = 1180
   const README_W     = 696
-  const CARD_W       = 222
-  const WIDE_CARD_W  = 236
-  const CTA_CARD_W   = 256
+  const CARD_W       = 224
 
   return (
     <section
@@ -232,7 +233,7 @@ export default function HomeReadmeLiveEdit() {
     >
       <div className={cn(sectionMax, sectionX, 'relative z-10 mb-8 sm:mb-10 pt-16 sm:pt-20 text-center')}>
         <h2
-          className="font-bold text-dash-text tracking-[-0.03em] leading-[1.1] mx-auto max-w-xl"
+          className="font-bold text-dash-text tracking-[-0.03em] leading-[1.1] mx-auto max-w-xl text-balance"
           style={{ fontSize: 'clamp(1.4rem, 2.8vw, 2rem)' }}
         >
           See your repo the way recruiters do.
@@ -240,7 +241,7 @@ export default function HomeReadmeLiveEdit() {
       </div>
 
       {/* ── Desktop layout ─────────────────────────────────────────────────── */}
-      <div className="hidden lg:block relative mx-auto px-4" style={{ maxWidth: `${STAGE_W + 32}px` }}>
+      <div className="hidden xl:block relative mx-auto px-4" style={{ maxWidth: `${STAGE_W + 32}px` }}>
         <div className="relative mx-auto" style={{ maxWidth: `${STAGE_W}px` }}>
 
           {/* README document — centered */}
@@ -253,10 +254,10 @@ export default function HomeReadmeLiveEdit() {
           </div>
 
           {/* ── Top-left: Gaps flagged ───────────────────────────────── */}
-          <Card className="absolute top-6 -left-3 z-10 flex flex-col gap-3.5" style={{ width: `${WIDE_CARD_W}px` } as React.CSSProperties}>
+          <Card className="absolute top-6 left-0 z-10 flex flex-col gap-3.5" style={{ width: `${CARD_W}px` } as React.CSSProperties}>
             <div className="flex items-center justify-between">
               <p className="text-[16px] font-bold text-dash-text leading-snug">Gaps Flagged</p>
-              <span className="rounded-full bg-red-100 px-2 py-1 font-mono text-[9px] font-semibold text-dash-error">3 found</span>
+              <span className="rounded-full bg-red-100 px-2 py-1 font-mono text-[11px] font-semibold text-dash-error">3 found</span>
             </div>
             <div className="space-y-2.5">
               {[
@@ -270,19 +271,19 @@ export default function HomeReadmeLiveEdit() {
                 </div>
               ))}
             </div>
-            <a
+            <Link
               href="/#top"
-              className="mt-1 flex items-center justify-center rounded-full bg-red-700 px-5 py-2.5 text-[12.5px] font-semibold text-white hover:bg-red-800 transition-colors"
+              className="mt-1 flex items-center justify-center rounded-full border border-dash-control px-3 py-2.5 text-[12.5px] font-semibold text-dash-text hover:bg-dash-hover transition-colors"
             >
               Find your repo&apos;s gaps →
-            </a>
+            </Link>
           </Card>
 
           {/* ── Top-right: Score + category breakdown ───────────────── */}
           <Card className="absolute top-6 right-0 z-10 flex flex-col items-center gap-5 p-5" style={{ width: `${CARD_W}px` } as React.CSSProperties}>
             <ScoreRing score={displayScore} size={122} />
             <div className="w-full space-y-3">
-              <p className="font-mono text-[9px] uppercase tracking-widest text-dash-muted mb-1">Category breakdown</p>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-dash-muted">Category breakdown</p>
               {CATEGORIES.map((cat) => (
                 <div key={cat.label}>
                   <div className="flex justify-between mb-1">
@@ -306,8 +307,8 @@ export default function HomeReadmeLiveEdit() {
           </Card>
 
           {/* ── Bottom-left: What we found ───────────────────────────── */}
-          <Card className="absolute bottom-6 -left-3 z-10 p-5" style={{ width: `${WIDE_CARD_W}px` } as React.CSSProperties}>
-            <p className="font-mono text-[9px] uppercase tracking-widest text-dash-muted mb-3.5">What we found</p>
+          <Card className="absolute bottom-6 left-0 z-10 p-5" style={{ width: `${CARD_W}px` } as React.CSSProperties}>
+            <p className="font-mono text-[11px] uppercase tracking-widest text-dash-muted mb-3.5">What we found</p>
 
             <p className="text-[14.5px] font-semibold text-dash-text mb-2">Strengths identified</p>
             <div className="space-y-2 mb-[18px]">
@@ -339,59 +340,59 @@ export default function HomeReadmeLiveEdit() {
           </Card>
 
           {/* ── Bottom-right: CTA ───────────────────────────────────── */}
-          <Card className="absolute bottom-6 -right-8 z-10 flex flex-col gap-3.5 p-5" style={{ width: `${CTA_CARD_W}px` } as React.CSSProperties}>
+          <Card className="absolute bottom-6 right-0 z-10 flex flex-col gap-3.5 p-5" style={{ width: `${CARD_W}px` } as React.CSSProperties}>
             <p className="text-[17px] font-bold text-dash-text leading-snug">
               See your full breakdown.
             </p>
             <p className="text-[12.5px] text-dash-secondary leading-relaxed">
-              Score, gaps, and resume bullets — 30 seconds.
+              Your score, what&apos;s missing, and what to fix first.
             </p>
-            <a
+            <Link
               href="/#top"
-              className="mt-1 flex items-center justify-center rounded-full bg-dash-accent px-5 py-3 text-[13px] font-semibold text-white hover:bg-dash-accent-hover transition-colors"
+              className="mt-1 flex items-center justify-center rounded-full bg-dash-accent px-3 py-3 text-[13px] font-semibold text-white hover:bg-dash-accent-hover transition-colors"
             >
               See my full breakdown →
-            </a>
+            </Link>
           </Card>
 
         </div>
       </div>
 
       {/* ── Mobile layout ───────────────────────────────────────────────── */}
-      <div className="lg:hidden px-4 space-y-3">
+      <div className="relative z-10 xl:hidden mx-auto max-w-3xl px-6 sm:px-8 space-y-3">
         <div className="rounded-xl overflow-hidden border border-[#d0d7de] shadow-xl">
           <GitHubChrome />
           <ReadmeDoc />
         </div>
 
         <Card className="">
-          <p className="font-mono text-[8px] uppercase tracking-widest text-dash-muted mb-2.5">What we found</p>
-          <p className="text-[11px] font-semibold text-dash-text mb-1">Strengths identified</p>
-          <p className="text-[10px] text-dash-secondary leading-relaxed mb-2.5">Clear setup, documented env vars, multiple deploy paths.</p>
+          <p className="font-mono text-[11px] uppercase tracking-widest text-dash-muted mb-2.5">What we found</p>
+          <p className="text-[13px] font-semibold text-dash-text mb-1">Strengths identified</p>
+          <p className="text-[13px] text-dash-secondary leading-relaxed mb-2.5">Clear setup, documented env vars, multiple deploy paths.</p>
           <div className="h-px bg-dash-line mb-2.5" />
-          <p className="text-[11px] font-semibold text-dash-text mb-1">Improvement suggestions</p>
-          <p className="text-[10px] text-dash-secondary leading-relaxed">No demo link, tagline too long, deploy section dominates.</p>
+          <p className="text-[13px] font-semibold text-dash-text mb-1">Improvement suggestions</p>
+          <p className="text-[13px] text-dash-secondary leading-relaxed">No demo link, tagline too long, deploy section dominates.</p>
         </Card>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-stretch gap-3">
           <Card className="flex-1 flex flex-col items-center gap-2.5">
             <ScoreRing score={displayScore} size={64} />
           </Card>
-          <Card className="flex-1">
-            <p className="text-[11px] font-semibold text-dash-text mb-2">Fix your repo</p>
-            <a
+          <Card className="flex-1 flex flex-col justify-center">
+            <p className="text-[13px] font-semibold text-dash-text mb-2">Fix your repo</p>
+            <Link
               href="/#top"
-              className="flex items-center justify-center rounded-full bg-dash-accent px-3 py-1.5 text-[11px] font-semibold text-white"
+              className="flex items-center justify-center rounded-full bg-dash-accent min-h-11 px-3 py-1.5 text-[13px] font-semibold text-white"
             >
               Score my repo →
-            </a>
+            </Link>
           </Card>
         </div>
       </div>
 
       {/* Gradient fade into section below */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 z-20"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 z-0"
         style={{ background: 'linear-gradient(to bottom, transparent, var(--color-dash-surface))' }}
       />
     </section>

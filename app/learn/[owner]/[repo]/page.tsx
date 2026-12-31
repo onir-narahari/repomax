@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react'
 import AuthModal from '@/components/AuthModal'
 import LessonFrame from '@/components/LessonFrame'
 import ProPaywall from '@/components/ProPaywall'
+import { primaryButton as button } from '@/components/dashboard-styles'
 import type { BuildProgress, Progress } from '@/lib/course-store'
 import type { Lesson } from '@/lib/lesson'
 
@@ -38,10 +39,8 @@ const MESSAGES: Record<string, string> = {
   GITHUB_ERROR: "GitHub didn't respond. Try again in a minute.",
 }
 const TOMORROW = ['TRY_TOMORROW', 'SITE_FULL'] // trying again today won't help
+const primaryButton = `${button} disabled:cursor-wait disabled:opacity-60`
 const messageFor = (code: string) => MESSAGES[code] ?? "Something went wrong and we couldn't build this course."
-
-const primaryButton =
-  'rounded-xl bg-dash-accent px-6 py-3 text-sm font-semibold text-dash-bg transition hover:brightness-110 disabled:cursor-wait disabled:opacity-60'
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -136,9 +135,9 @@ export default function LearnPage() {
 
   return (
     <main className="flex h-dvh flex-col bg-dash-bg text-dash-text">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dash-line px-4 py-2.5 sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dash-line px-5 py-3 sm:px-8">
         <Link href="/profile?view=prep" className="flex items-center gap-2 text-sm font-medium text-dash-secondary transition hover:text-dash-text">
-          <ArrowLeft className="h-4 w-4" /> Interview prep
+          <ArrowLeft className="h-4 w-4" /> Interview Prep
         </Link>
         <div className="flex min-w-0 items-center gap-3 text-xs text-dash-secondary">
           {notice ? (
@@ -185,7 +184,7 @@ export default function LearnPage() {
               <div className="h-full rounded-full bg-dash-accent transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: `${state.build?.percent ?? 3}%` }} />
             </div>
           </div>
-          <p>This takes about two minutes. You can leave this page. The course will be waiting in Interview prep.</p>
+          <p>This takes about two minutes. You can leave this page. The course will be waiting in Interview Prep.</p>
         </Panel>
       )}
 

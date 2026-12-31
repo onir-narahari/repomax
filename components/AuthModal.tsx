@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import posthog from 'posthog-js'
 import { createClient, oauthRedirectTo } from '@/lib/supabase'
 
 type Mode = 'signin' | 'signup'
+
+const noSubscribe = () => () => {}
 
 interface Props {
   initialMode?: Mode
@@ -24,11 +26,11 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [githubLoading, setGithubLoading] = useState(false)
-  const [mounted, setMounted] = useState(false)
+  // False on the server, true in the browser: the portal needs document.body.
+  const mounted = useSyncExternalStore(noSubscribe, () => true, () => false)
   const supabase = createClient()
 
   useEffect(() => {
-    setMounted(true)
     document.body.style.overflow = 'hidden'
     return () => { document.body.style.overflow = '' }
   }, [])
@@ -110,10 +112,13 @@ export default function AuthModal({ initialMode = 'signup', onClose, onSuccess, 
       <div
         className="relative w-full max-w-[400px] rounded-2xl border border-dash-line bg-dash-surface shadow-2xl shadow-black/20"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-title"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-dash-line px-6 py-4">
-          <p className="text-base font-semibold text-dash-text">
+          <p id="auth-title" className="text-base font-semibold text-dash-text">
             {mode === 'signup' ? 'Create your account' : 'Welcome back'}
           </p>
           <button

@@ -22,18 +22,18 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RepoMax — GitHub Repo Score & Resume Bullets",
+  title: "RepoMax — GitHub Repo Score & Interview Prep",
   description:
-    "Paste a public GitHub repo. Get a Repo Score across 6 categories, see what's weak, and copy 3 resume bullets grounded in your code.",
+    "Paste a public GitHub repo. Get a Repo Score across 6 categories, see what's weak, and learn to explain your own code in an interview.",
   openGraph: {
-    title: "RepoMax — GitHub Repo Score & Resume Bullets",
-    description: "Score your GitHub repo across 6 categories and get resume bullets grounded in what you built.",
+    title: "RepoMax — GitHub Repo Score & Interview Prep",
+    description: "Score your GitHub repo across 6 categories and learn to explain your own code in an interview.",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "RepoMax — GitHub Repo Score & Resume Bullets",
-    description: "Score your GitHub repo across 6 categories and get resume bullets grounded in what you built.",
+    title: "RepoMax — GitHub Repo Score & Interview Prep",
+    description: "Score your GitHub repo across 6 categories and learn to explain your own code in an interview.",
   },
 };
 

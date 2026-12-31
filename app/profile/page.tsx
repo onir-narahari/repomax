@@ -20,6 +20,7 @@ import { labelForTotal } from '@/lib/repo-score'
 import { card, focusRing, lead, list, page, pageTitle, pane, primaryButton, repoName, secondaryButton, sectionTitle, textButton } from '@/components/dashboard-styles'
 import { LANGUAGE_COLORS, fmtUpdated } from '@/components/GitHubRepoPicker'
 import type { AnalyzeResponse, GitHubUserRepo } from '@/types'
+import type { UserCourse } from '@/lib/course-store'
 import type { User } from '@supabase/supabase-js'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -401,7 +402,7 @@ function ApplyJobsSection({ onViewJobs }: { onViewJobs: () => void }) {
       <button
         type="button"
         onClick={onViewJobs}
-        className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-lg bg-dash-accent px-5 py-2.5 text-sm font-semibold text-dash-bg transition hover:brightness-110"
+        className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full bg-dash-accent px-5 py-2.5 text-sm font-semibold text-dash-bg transition hover:brightness-110"
       >
         See your 3 matches <ArrowRight className="h-3.5 w-3.5" />
       </button>
@@ -420,6 +421,7 @@ export default function ProfilePage() {
   const [loading, setLoading]   = useState(true)
   const [githubRepos, setGithubRepos] = useState<GitHubUserRepo[] | null>(null)
   const [githubReposError, setGithubReposError] = useState('')
+  const [courses, setCourses] = useState<UserCourse[]>([])
   const [jobMatchGroups, setJobMatchGroups] = useState<RepoMatchGroup[] | null>(null)
   const [jobMatchesError, setJobMatchesError] = useState('')
   const [jobMatchesRefreshing, setJobMatchesRefreshing] = useState(false)
@@ -489,6 +491,17 @@ export default function ProfilePage() {
       })
       .catch(() => setGithubReposError('Could not load your repos from GitHub.'))
   }, [githubUsername])
+
+  // For the "Continue" button on Home. Home works without it, so a failure stays quiet.
+  useEffect(() => {
+    if (!user || view !== 'home') return
+    let cancelled = false
+    fetch('/api/courses')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data && !cancelled) setCourses(data.courses as UserCourse[]) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [user, view])
 
   // Checks the onboarding gate for job matching (issue #15) as soon as
   // GitHub is connected — not gated on the jobs view being open — so the
@@ -585,6 +598,16 @@ export default function ProfilePage() {
     ? { name: suggestedRepo.name, rescore: !unscored, onScore: () => { posthog.capture('home_suggested_repo_clicked', { rescore: !unscored }); scanRepo(suggestedRepo.htmlUrl) } }
     : null
 
+  const unfinished = courses.find((c) => c.status === 'ready' && (c.lessonsTotal === null || c.lessonsDone < c.lessonsTotal))
+  const homeCourse = unfinished
+    ? {
+        name: ownName(unfinished.repo, githubUsername),
+        href: `/learn/${unfinished.repo}`,
+        started: unfinished.lessonsDone > 0,
+        onOpen: () => posthog.capture('prep_repo_clicked', { repo: unfinished.repo, action: 'Continue', from: 'home' }),
+      }
+    : null
+
   const selectView = (id: View) => {
     posthog.capture('profile_nav_clicked', { tab: id })
     setView(id)
@@ -650,6 +673,7 @@ export default function ProfilePage() {
               loading={loading}
               latest={latest && latest.score !== null ? { name: ownName(latest.repo_name, githubUsername), total: latest.score } : null}
               suggested={suggested}
+              course={homeCourse}
               onPickRepo={githubUsername && !githubReposError && githubRepos?.length !== 0 ? () => { posthog.capture('score_hero_clicked'); setView('repos') } : undefined}
               onPrep={() => { posthog.capture('prep_teaser_clicked'); setView('prep') }}
             />

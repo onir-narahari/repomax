@@ -74,7 +74,7 @@ export default function TermsPage() {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-dash-text">11. Contact</h2>
-        <p>Questions about these Terms? Contact us at <a href="mailto:support@tryrepomax.com" className="text-dash-accent hover:underline">support@tryrepomax.com</a>.</p>
+        <p>Questions about these Terms? Contact us at <a href="mailto:support@tryrepomax.com" className="text-dash-accent underline underline-offset-2 hover:text-dash-accent-hover">support@tryrepomax.com</a>.</p>
       </section>
     </LegalPageShell>
   )

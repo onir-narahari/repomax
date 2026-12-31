@@ -24,7 +24,7 @@ export default function RepoScoreCardGhost() {
             <p className={`mt-0.5 font-mono text-xs text-dash-muted ${BLUR_CLASS}`} aria-hidden="true">
               owner/exchange-simulator
             </p>
-            <p className="mt-0.5 text-[11px] text-dash-muted">Paste a repo to unlock your score</p>
+            <p className="mt-0.5 text-[11px] text-dash-muted">Your score shows up here</p>
           </div>
           <span
             className={`inline-flex items-center rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-700 ${BLUR_CLASS}`}

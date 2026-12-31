@@ -69,7 +69,7 @@ function Feedback({ a, said }: { a: AnswerGrade; said: string | null }) {
       {said && (
         <details className="mt-6">
           <summary className={`w-fit cursor-pointer rounded py-1.5 text-sm font-medium text-dash-secondary hover:text-dash-text ${focusRing}`}>What you said</summary>
-          <p className="mt-2 whitespace-pre-wrap text-[15px] leading-6 text-dash-secondary">{said}</p>
+          <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-[15px] leading-6 text-dash-secondary">{said}</p>
         </details>
       )}
     </div>
@@ -100,7 +100,7 @@ export default function PracticeResults({ repo, practice, children }: { repo: st
                     <ChevronDown className="h-4 w-4 text-dash-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
                   </span>
                 </span>
-                <span className="mt-2 block text-base font-semibold leading-6 tracking-[-0.01em] text-dash-text">{practice.questions[i]}</span>
+                <h2 className="mt-2 text-base font-semibold leading-6 tracking-[-0.01em] text-dash-text">{practice.questions[i]}</h2>
               </summary>
               <Feedback a={a} said={practice.answers[i]} />
             </details>

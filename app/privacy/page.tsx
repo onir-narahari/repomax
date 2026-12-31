@@ -84,7 +84,7 @@ export default function PrivacyPage() {
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-dash-text">10. Contact</h2>
-        <p>Questions about this policy? Contact us at <a href="mailto:support@tryrepomax.com" className="text-dash-accent hover:underline">support@tryrepomax.com</a>.</p>
+        <p>Questions about this policy? Contact us at <a href="mailto:support@tryrepomax.com" className="text-dash-accent underline underline-offset-2 hover:text-dash-accent-hover">support@tryrepomax.com</a>.</p>
       </section>
     </LegalPageShell>
   )

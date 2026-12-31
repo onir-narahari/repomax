@@ -67,8 +67,8 @@ export default function ProfileButton({ variant = 'pill', onOpenScores }: Props)
 
   const handleSignOut = async () => {
     await supabase.auth.signOut()
-    setDropdownOpen(false)
-    router.push('/')
+    // A full page load, not router.push: the router may have saved "/ goes to /profile" from while they were signed in.
+    window.location.assign('/')
   }
 
   const username =

@@ -180,7 +180,7 @@ export default function PracticePage() {
         ) : (
           <>
             <h1 className={pageTitle}>Can you explain this project?</h1>
-            <p className={lead}>Three questions an interviewer could ask about <span className="break-all font-mono text-dash-text">{repo}</span>, one at a time.</p>
+            <p className={lead}>Three questions an interviewer could ask about <span className="break-words font-mono text-dash-text">{repo}</span>, one at a time.</p>
             <ul className="mt-6 list-disc space-y-1.5 pl-5 text-[15px] leading-6 text-dash-secondary">
               <li>Each question stays hidden until you&apos;re ready.</li>
               <li>Then you have two minutes to speak or type. You get two tries.</li>

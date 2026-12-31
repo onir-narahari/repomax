@@ -7,7 +7,7 @@ export default function HeroBackground() {
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       <div className="absolute inset-0 bg-dash-bg" />
 
-      {/* Ghosted product-UI collage — scattered repo scores, job matches, gap flags */}
+      {/* Ghosted product-UI collage — scattered repo scores, interview questions, gap flags */}
       <HeroUiCollage />
 
       {/* Top fade — keeps nav legible against the collage */}

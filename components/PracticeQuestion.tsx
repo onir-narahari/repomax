@@ -173,6 +173,7 @@ export default function PracticeQuestion({ practiceId, number, total, question, 
         </div>
 
         <div className="relative mt-6">
+          {!shown && <h1 className="sr-only">Question {number} of {total}, hidden until you&apos;re ready</h1>}
           <h1
             ref={heading}
             tabIndex={-1}
@@ -205,7 +206,7 @@ export default function PracticeQuestion({ practiceId, number, total, question, 
             ) : answered ? (
               <>
                 <h2 className="text-[13px] leading-5 text-dash-secondary">{saved ? 'Your answer' : 'You skipped this one'}</h2>
-                {saved && <p className="mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap text-[15px] leading-6 text-dash-text">{saved}</p>}
+                {saved && <p tabIndex={0} aria-label="Your answer" role="group" className={`mt-2 max-h-56 overflow-y-auto whitespace-pre-wrap rounded text-[15px] leading-6 text-dash-text [overflow-wrap:anywhere] ${focusRing}`}>{saved}</p>}
                 <div className={buttons}>
                   <button type="button" onClick={onNext} className={primaryButton}>{number < total ? 'Next question' : 'See my score'}</button>
                   {!secondTry && <button type="button" onClick={tryAgain} className={bigSecondary}>Use my second try</button>}

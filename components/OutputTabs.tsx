@@ -2,6 +2,7 @@
 
 import RepoScoreCard from '@/components/RepoScoreCard'
 import RepoScoreCardGhost from '@/components/RepoScoreCardGhost'
+import PrepNextStep from '@/components/PrepNextStep'
 import type { AnalyzeResponse } from '@/types'
 
 interface Props {
@@ -41,7 +42,10 @@ export default function OutputTabs({ data, repoUrl, isLoading = false, onRescore
         )}
 
         {hasScore && data?.repoScore ? (
-          <RepoScoreCard score={data.repoScore} repoUrl={repoUrl} onRescore={onRescore} aside={aside} dashboard={dashboard} />
+          <>
+            <RepoScoreCard score={data.repoScore} repoUrl={repoUrl} onRescore={onRescore} aside={aside} dashboard={dashboard} />
+            {repoUrl && <PrepNextStep repoUrl={repoUrl} />}
+          </>
         ) : (
           <RepoScoreCardGhost />
         )}

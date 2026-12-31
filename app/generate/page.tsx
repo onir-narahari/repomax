@@ -203,6 +203,7 @@ function GeneratePageContent() {
     const normalized = normalizeRepoUrl(repoParam)
     const err = validateRepoUrl(normalized)
     if (err) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once, guarded by autoSubmitted
       setUrlValue(repoParam)
       setValidationError(err)
       return
@@ -306,8 +307,8 @@ function GeneratePageContent() {
             autoCorrect="off"
             spellCheck={false}
             inputMode="url"
-            className={`w-full rounded-xl border border-dash-line bg-dash-surface font-mono text-sm text-dash-text placeholder:font-sans placeholder:text-dash-muted transition focus:border-dash-control focus:outline-none focus:ring-2 focus:ring-dash-accent/15 disabled:opacity-50 ${
-              compact ? 'px-3 py-2' : 'px-4 py-3.5'
+            className={`w-full border border-dash-line bg-dash-surface font-mono text-sm text-dash-text placeholder:font-sans placeholder:text-dash-muted transition focus:border-dash-control focus:outline-none focus:ring-2 focus:ring-dash-accent/15 disabled:opacity-50 ${
+              compact ? 'rounded-xl px-3 py-2' : 'rounded-full px-5 py-3.5'
             }`}
           />
         </div>
@@ -317,7 +318,7 @@ function GeneratePageContent() {
           className={
             compact
               ? 'shrink-0 rounded-xl border border-dash-line bg-dash-hover px-4 py-2 text-sm font-semibold text-dash-text transition hover:border-dash-control hover:text-dash-text focus:outline-none focus:ring-2 focus:ring-dash-accent/25 disabled:cursor-not-allowed disabled:opacity-50 sm:whitespace-nowrap'
-              : 'shrink-0 rounded-xl bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus:ring-2 focus:ring-dash-accent/25 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[168px]'
+              : 'shrink-0 rounded-full bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover focus:outline-none focus:ring-2 focus:ring-dash-accent/25 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[168px]'
           }
         >
           {isLoading ? (
@@ -380,18 +381,20 @@ function GeneratePageContent() {
 
       {/* Header */}
       <header className="relative z-20 border-b border-dash-line bg-dash-bg/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-6 sm:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-6 sm:px-8">
           <Link href={homeHref} className="transition-opacity hover:opacity-80">
             <Wordmark className="text-xl font-bold tracking-tight sm:text-2xl" />
           </Link>
           <div className="flex items-center gap-2">
-            <Link
-              href={homeHref}
-              aria-label="Back to home"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-dash-line bg-dash-surface text-dash-muted transition hover:border-dash-control hover:text-dash-secondary"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </Link>
+            {!(showCompactInput && isAuthed) && ( // the results have their own "Back to profile"
+              <Link
+                href={homeHref}
+                aria-label="Back to home"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-dash-line bg-dash-surface text-dash-muted transition hover:border-dash-control hover:text-dash-secondary"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+              </Link>
+            )}
             <ProfileButton />
           </div>
         </div>
@@ -405,6 +408,7 @@ function GeneratePageContent() {
       >
       <div className="min-w-0 flex-1">
         {/* Full idle/error input */}
+        {(!showFullInput || launchedFromQuery) && <h1 className="sr-only">Repo Score</h1>}
         {showFullInput && (
           <section className="mb-8 anim-in" style={{ animationDelay: '80ms' }}>
             {!launchedFromQuery && (
@@ -425,7 +429,7 @@ function GeneratePageContent() {
               ) : isAuthed ? (
                 repoInput(false)
               ) : (
-                <div className="mx-auto w-full max-w-xl">
+                <div className="w-full">
                   <div className="flex rounded-full border border-dash-line bg-dash-hover p-1">
                     <button
                       type="button"
@@ -455,11 +459,11 @@ function GeneratePageContent() {
                           type="button"
                           onClick={() => void handleGithubConnect()}
                           disabled={githubConnectLoading}
-                          className="inline-flex items-center gap-2 rounded-xl bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover disabled:cursor-wait disabled:opacity-60"
+                          className="inline-flex items-center gap-2 rounded-full bg-dash-accent px-7 py-3.5 text-sm font-semibold text-dash-bg transition hover:bg-dash-accent-hover disabled:cursor-wait disabled:opacity-60"
                         >
                           {githubConnectLoading ? 'Redirecting…' : 'Continue with GitHub'}
                         </button>
-                        <p className="mt-3 text-xs text-dash-muted">We'll show your public repos so you can pick one to score.</p>
+                        <p className="mt-3 text-xs text-dash-muted">We&apos;ll show your public repos so you can pick one to score.</p>
                       </div>
                     )}
                   </div>
@@ -487,7 +491,7 @@ function GeneratePageContent() {
         {showCompactInput && isAuthed && (
           <Link
             href="/profile"
-            className="mb-7 inline-flex items-center gap-2 rounded-xl border border-dash-line bg-dash-surface px-4 py-2.5 text-sm font-semibold text-dash-text transition hover:border-dash-control hover:bg-dash-hover"
+            className="mb-7 inline-flex items-center gap-2 rounded-full border border-dash-line bg-dash-surface px-4 py-2.5 text-sm font-semibold text-dash-text transition hover:border-dash-control hover:bg-dash-hover"
           >
             <ArrowLeft className="h-4 w-4" /> Back to profile
           </Link>
