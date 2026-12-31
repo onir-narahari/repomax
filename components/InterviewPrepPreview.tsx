@@ -1,16 +1,16 @@
 import LessonDemo from '@/components/LessonDemo'
 import PracticeDemo from '@/components/PracticeDemo'
-import { featuresSectionBg, featuresSectionBorder, sectionX, sectionY } from '@/lib/landing-layout'
+import { featuresSectionBg, featuresSectionBorder, sectionX } from '@/lib/landing-layout'
 
-const rowTitle = 'text-balance text-2xl font-bold leading-8 tracking-[-0.02em] text-dash-text sm:text-[28px] sm:leading-9'
-const rowText = 'mt-3 max-w-md text-base leading-7 text-dash-secondary'
-const mode = 'mb-3 text-sm font-semibold leading-5 text-dash-accent'
-const row = 'grid items-center gap-8 lg:gap-16'
+const MODES = [
+  { name: 'Teach me', text: 'Your code, explained one line at a time.', Demo: () => <LessonDemo place="landing" /> },
+  { name: 'Test me', text: 'Answer out loud. We check it against your code.', Demo: PracticeDemo },
+]
 
-/** Interview Prep on the landing page: both modes, playable, on the same example project. */
+/** Interview Prep on the landing page: both modes side by side, playable, on the same example project. */
 export default function InterviewPrepPreview() {
   return (
-    <section id="interview-prep" className={`border-t ${featuresSectionBorder} ${featuresSectionBg} ${sectionY}`}>
+    <section id="interview-prep" className={`border-t py-16 sm:py-24 ${featuresSectionBorder} ${featuresSectionBg}`}>
       <div className={`mx-auto max-w-7xl ${sectionX}`}>
         <h2 className="mx-auto max-w-2xl text-balance text-center text-[28px] font-bold leading-9 tracking-[-0.03em] text-dash-text sm:text-[40px] sm:leading-[46px]">
           Could you explain your own code in an interview?
@@ -19,22 +19,14 @@ export default function InterviewPrepPreview() {
           RepoMax reads your repo, teaches you how it works, then asks what an interviewer would. Try both on this example chatbot.
         </p>
 
-        <div className={`mt-14 sm:mt-20 ${row} lg:grid-cols-[5fr_7fr]`}>
-          <div>
-            <p className={mode}>Teach me</p>
-            <h3 className={rowTitle}>Learn how your project really works</h3>
-            <p className={rowText}>Short lessons made from your own code. Find bugs, follow a request, and learn why it was built that way.</p>
-          </div>
-          <LessonDemo place="landing" />
-        </div>
-
-        <div className={`mt-16 sm:mt-24 ${row} lg:grid-cols-[7fr_5fr]`}>
-          <div className="lg:order-2">
-            <p className={mode}>Test me</p>
-            <h3 className={rowTitle}>Practice before it counts</h3>
-            <p className={rowText}>Answer three questions about your project out loud. We check what you said against your code and show you what you missed.</p>
-          </div>
-          <PracticeDemo />
+        <div className="mt-10 grid gap-5 sm:mt-12 lg:grid-cols-2 lg:gap-6">
+          {MODES.map(({ name, text, Demo }) => (
+            <div key={name} className="flex min-w-0 flex-col rounded-2xl bg-dash-accent/10 p-4 sm:p-6">
+              <h3 className="px-1 text-2xl font-bold leading-8 tracking-[-0.02em] text-dash-text">{name}</h3>
+              <p className="mb-5 mt-1 px-1 text-base leading-6 text-dash-secondary">{text}</p>
+              <div className="flex-1"><Demo /></div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

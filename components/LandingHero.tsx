@@ -1,5 +1,4 @@
 import Wordmark from '@/components/Wordmark'
-import HeroBackground from '@/components/HeroBackground'
 import HeroGithubCta from '@/components/hero/HeroGithubCta'
 import ProfileButton from '@/components/ProfileButton'
 
@@ -9,8 +8,6 @@ export default function LandingHero() {
       id="top"
       className="relative flex min-h-dvh flex-col overflow-visible bg-dash-bg"
     >
-      <HeroBackground />
-
       <nav className="relative z-20 shrink-0 border-b border-dash-line bg-dash-bg/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between px-6 sm:px-8 lg:px-12">
           <Wordmark className="text-lg font-bold tracking-tight text-dash-text sm:text-xl" />
