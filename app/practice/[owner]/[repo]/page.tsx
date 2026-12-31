@@ -9,7 +9,8 @@ import AuthModal from '@/components/AuthModal'
 import BuildSteps, { useTimedStep } from '@/components/BuildSteps'
 import PracticeQuestion from '@/components/PracticeQuestion'
 import PracticeResults from '@/components/PracticeResults'
-import { focusRing, lead, pageTitle, primaryButton, secondaryButton } from '@/components/dashboard-styles'
+import ProPaywall from '@/components/ProPaywall'
+import { focusRing, lead, pageTitle, primaryButton, secondaryButton, textButton } from '@/components/dashboard-styles'
 import type { Allowance, PracticeView } from '@/lib/practice-store'
 
 const POLL_MS = 3_000
@@ -78,6 +79,7 @@ export default function PracticePage() {
   const [busy, setBusy] = useState<'starting' | 'grading' | null>(null)
   const [error, setError] = useState('')
   const [showAuth, setShowAuth] = useState(false)
+  const [showPro, setShowPro] = useState(false)
 
   const show = useCallback((p: PracticeView | null) => {
     setPractice(p)
@@ -160,10 +162,20 @@ export default function PracticePage() {
     if (current + 1 >= practice.questions.length) void grade(practice.id)
   }
 
+  const openPro = () => { setShowPro(true); window.scrollTo(0, 0) }
   const again = allowance.nextAt ? (
-    <p>Your next free practice opens on {day(allowance.nextAt)}.</p>
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <p>Your next free practice opens on {day(allowance.nextAt)}.</p>
+      <button type="button" onClick={openPro} className={textButton}>Practice again now</button>
+    </div>
   ) : (
     <button type="button" onClick={start} disabled={busy !== null} className={secondaryButton}>Practice again with new questions</button>
+  )
+
+  if (showPro) return (
+    <main className="flex min-h-dvh flex-col bg-dash-bg text-dash-text">
+      <ProPaywall repo={repo} from="practice" onClose={() => setShowPro(false)} />
+    </main>
   )
 
   const status = busy === 'starting' || practice?.status === 'writing' ? 'writing' : busy === 'grading' || practice?.status === 'grading' ? 'grading' : practice?.status
@@ -207,6 +219,7 @@ export default function PracticePage() {
               <Link href={`/learn/${repo}?start=1`} prefetch={false} className={primaryButton}>Learn this repo</Link>
               {allowance.usedOn && <Link href={`/practice/${allowance.usedOn}`} prefetch={false} className={`${secondaryButton} sm:h-13 sm:px-6`}>Open this week&apos;s practice</Link>}
             </div>
+            <button type="button" onClick={openPro} className={`mt-4 ${textButton}`}>Practice this one now</button>
           </>
         ) : (
           <>
