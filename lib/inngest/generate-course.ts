@@ -22,11 +22,12 @@ import {
   wholeRepo,
   writeModule,
   type CourseModule,
+  type Notes,
   type CoursePlan,
   type ModuleDraft,
   type Review,
 } from '@/lib/course'
-import { getCourse, refundFailedCourse, reportBuild, saveCourse } from '@/lib/course-store'
+import { getCourse, refundFailedCourse, reportBuild, saveCourse, type BuildProgress } from '@/lib/course-store'
 import { fetchRepoContext } from '@/lib/github'
 
 // First try plus rewrites. After the last one, cards that still fail are left out.
@@ -34,6 +35,11 @@ const MAX_ATTEMPTS = 4
 const MIN_MODULES = 3
 // Drafts the fact check may send back. After that, wrong cards are left out instead of making the student wait.
 const MAX_REWRITES = 2
+
+// For the wait screen.
+const seen = (files: Array<{ path: string }>) => ({ files: files.slice(0, 40).map((f) => f.path), fileCount: files.length })
+// The notes often end a sentence with the files it came from, which nobody waiting needs.
+const learned = (notes: Notes) => ({ does: notes.whatItDoes.replace(/\s*\([^()]*\.\w+[^()]*\)/g, ''), parts: notes.parts.slice(0, 5).map(({ name, job }) => ({ name, job })) })
 
 /**
  * Course requested → generate it from the repo's real source at one commit.
@@ -63,7 +69,7 @@ export const generateCourse = inngest.createFunction(
     const { owner, repo, sha } = event.data
     // Called inside steps, as their last act, so replays don't report twice.
     // The percentages follow how long each part usually takes.
-    const report = (percent: number, label: string) => reportBuild(owner, repo, sha, { percent: Math.round(percent), label })
+    const report = (percent: number, label: string, found: Omit<BuildProgress, 'percent' | 'label'>) => reportBuild(owner, repo, sha, { percent: Math.round(percent), label, ...found })
 
     // Two people can ask at the same moment; the second run finds the first one's course.
     const done = await step.run('check-existing', async () => (await getCourse(owner, repo, { sha }))?.status === 'ready')
@@ -76,14 +82,15 @@ export const generateCourse = inngest.createFunction(
       const about = { name: context.name, readme: context.readme, dependencies: context.dependencies, commits: context.recentCommits }
       const paths = wholeRepo(files) ?? (await pickFiles(files, context.readme))
       const picked = new Set(paths)
-      await report(7, `Reading ${picked.size} files`)
-      return { about, files: files.filter((f) => picked.has(f.path)), allPaths: tree.map((f) => f.path).slice(0, 5000) }
+      const chosen = files.filter((f) => picked.has(f.path))
+      await report(7, `Reading ${chosen.length} files`, seen(chosen))
+      return { about, files: chosen, allPaths: tree.map((f) => f.path).slice(0, 5000) }
     })
     const { about, files, allPaths } = repoInfo
     // Read once and kept for the whole run: one GitHub request per file, not per step.
     const sources = await step.run('read-files', async () => {
       const loaded = await loadSources(owner, repo, files)
-      await report(10, 'Working out how your code fits together')
+      await report(10, 'Working out how your code fits together', seen(files))
       return loaded
     })
     if (Object.keys(sources).length === 0) throw new Error('GITHUB_ERROR')
@@ -91,13 +98,13 @@ export const generateCourse = inngest.createFunction(
 
     const notes = await step.run('study', async () => {
       const notes = await studyRepo(project, sources)
-      await report(28, 'Choosing what to teach')
+      await report(28, 'Choosing what to teach', { ...seen(files), about: learned(notes) })
       return notes
     })
 
     const outline = await step.run('outline', async () => {
       const outline = await outlineCourse(project, notes, sources)
-      await report(42, `Planning ${outline.modules.length} lessons`)
+      await report(42, `Planning ${outline.modules.length} lessons`, { ...seen(files), about: learned(notes), lessons: outline.modules.map((m) => ({ title: m.title })) })
       return outline
     })
 
@@ -107,7 +114,7 @@ export const generateCourse = inngest.createFunction(
       const { draft, errors } = await step.run(`plan-${attempt}`, async () => {
         const draft = await (lastPlan ? planCourse(project, notes, sources, lastPlan) : detailCourse(project, notes, sources, outline))
         const errors = checkPlan(draft, sources, notes)
-        if (errors.length === 0) await report(52, `Writing ${draft.modules.length} lessons`)
+        if (errors.length === 0) await report(52, `Writing ${draft.modules.length} lessons`, { ...seen(files), lessons: draft.modules.map((m) => ({ title: m.title, state: 'writing' })) })
         return { draft, errors }
       })
       if (errors.length === 0) course = draft
@@ -120,10 +127,13 @@ export const generateCourse = inngest.createFunction(
     // That's up to six ~60k-token calls together (reused text counts too), so the OpenAI key needs a limit well above 400k tokens a minute.
     const drafted = new Set<number>()
     const checked = new Set<number>()
-    const reportLessons = (wrote: number, done: number) => {
-      const total = plan.modules.length
+    const reportLessons = (written: Set<number>, right: Set<number>) => {
+      const [total, wrote, done] = [plan.modules.length, written.size, right.size]
       const label = wrote < total ? `Writing lessons: ${wrote} of ${total} written` : `Checking facts: ${done} of ${total} lessons done`
-      return report(52 + (24 * wrote + 22 * done) / total, label)
+      return report(52 + (24 * wrote + 22 * done) / total, label, {
+        ...seen(files),
+        lessons: plan.modules.map((m, i) => ({ title: m.title, state: right.has(i) ? 'done' : written.has(i) ? 'checking' : 'writing' })),
+      })
     }
     const lessons = await Promise.all(plan.modules.map(async (brief, i) => {
       let dropped = 0
@@ -140,7 +150,7 @@ export const generateCourse = inngest.createFunction(
           const from = moduleSource(about, brief, sources, allPaths)
           const draft = last?.wrong ? await fixModule(project, plan, i, from, last.previous, last.wrong) : await writeModule(project, plan, i, from, last)
           const { errors, badCards, badQuestions, fixable } = checkModule(draft, brief, from)
-          await reportLessons(new Set([...drafted, i]).size, checked.size)
+          await reportLessons(new Set([...drafted, i]), checked)
           const usable = errors.length === 0 ? draft : attempt === tries ? salvageModule(draft, brief, from) : null
           return {
             draft,
@@ -162,7 +172,7 @@ export const generateCourse = inngest.createFunction(
         // The format is right; now check that what it teaches is true.
         const review = await step.run(`review-${i + 1}-${attempt}`, async () => {
           const review = await reviewModule(project, candidate, brief, sources, changed)
-          if (review.errors.length === 0) await reportLessons(drafted.size, checked.size + 1)
+          if (review.errors.length === 0) await reportLessons(drafted, new Set([...checked, i]))
           return review
         })
         reviews++

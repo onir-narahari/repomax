@@ -51,7 +51,7 @@ export default function LessonFrame({ repo, courseId, lesson, progress }: Props)
       }
       if (e.data?.type === 'lesson:test') {
         posthog.capture('prep_repo_clicked', { repo, action: 'Test me', from: 'course' })
-        router.push(`/practice/${repo}`)
+        router.push(`/practice/${repo}?start=1`)
       }
       if (e.data?.type === 'lesson:progress') {
         const { progress, lessonsDone, lessonsTotal } = e.data

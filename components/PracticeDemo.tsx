@@ -36,7 +36,7 @@ export default function PracticeDemo() {
         aria-hidden={step === 'hidden'}
         className={`mt-3 text-balance text-lg font-semibold leading-7 text-dash-text outline-none transition-[filter,opacity] duration-300 motion-reduce:transition-none sm:text-xl ${step === 'hidden' ? 'select-none opacity-60 blur-[8px]' : ''}`}
       >
-        How does your chatbot remember a conversation?
+        Walk me through how your chatbot remembers a conversation.
       </h4>
 
       <div role="status" className="mt-5 flex-1 border-t border-dash-line pt-5 text-[15px] leading-6">

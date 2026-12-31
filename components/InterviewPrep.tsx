@@ -49,7 +49,7 @@ function RepoMeta({ github }: { github?: GitHubUserRepo }) {
 /** Practice works on any repo, with or without a course. Beside the row, not in it: the row is already a link. */
 function TestLink({ item, className }: { item: PrepRepo; className: string }) {
   return (
-    <Link href={`/practice/${item.repo}`} prefetch={false} onClick={() => trackClick(item.repo, 'Test me', 'test')} className={`${secondaryButton} ${className}`}>
+    <Link href={`/practice/${item.repo}?start=1`} prefetch={false} onClick={() => trackClick(item.repo, 'Test me', 'test')} className={`${secondaryButton} ${className}`}>
       Test me<span className="sr-only"> on {shortName(item)}</span>
     </Link>
   )

@@ -15,7 +15,7 @@ export default function PrepNextStep({ repoUrl }: { repoUrl: string }) {
       </div>
       <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
         <Link href={`/learn/${repo}?start=1`} prefetch={false} onClick={() => track('Teach me')} className={primaryButton}>Teach me</Link>
-        <Link href={`/practice/${repo}`} prefetch={false} onClick={() => track('Test me')} className={`${secondaryButton} sm:h-13 sm:px-6`}>Test me</Link>
+        <Link href={`/practice/${repo}?start=1`} prefetch={false} onClick={() => track('Test me')} className={`${secondaryButton} sm:h-13 sm:px-6`}>Test me</Link>
       </div>
     </section>
   )
