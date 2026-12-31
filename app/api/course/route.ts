@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { AnalyzeRequestSchema } from '@/lib/schema'
-import { addUserCourse, cancelClaim, claimCourse, courseId, getCourse, getProgress, isBuilding, saveCourse } from '@/lib/course-store'
+import { addUserCourse, cancelClaim, claimCourse, courseId, getCourse, getProgress, isBuilding, isStale, refundFailedCourse, saveCourse } from '@/lib/course-store'
 import { fetchHeadSha, fetchMetadata, parseRepoUrl } from '@/lib/github'
 import { inngest } from '@/lib/inngest/client'
 import { toLesson } from '@/lib/lesson'
@@ -59,6 +59,8 @@ export async function POST(req: NextRequest) {
     if (!sha) return fail('GITHUB_ERROR', 502)
     if ((await getCourse(owner, repo, { sha }))?.status === 'ready') return await found('ready')
 
+    // A build that died without a word never gave its free course back, so do it now.
+    if (latest && isStale(latest)) await refundFailedCourse(owner, repo, latest.commit_sha)
     const claim = await claimCourse(user.id, owner, repo, sha)
     if ('refused' in claim) return fail(claim.refused, 429)
 

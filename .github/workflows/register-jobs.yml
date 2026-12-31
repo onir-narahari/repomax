@@ -1,0 +1,15 @@
+name: Register background jobs
+
+# Inngest only runs the jobs it has been told about. Without this, a new job
+# (like course building) is never picked up in production.
+on:
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  register:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment_status.environment == 'Production'
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl --fail-with-body --silent --show-error --retry 5 --retry-all-errors --max-time 30 -X PUT https://tryrepomax.com/api/inngest
