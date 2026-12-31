@@ -19,7 +19,7 @@ main{display:grid;grid-template-columns:minmax(320px,4fr) 8fr;align-items:start}
 #map>svg{position:absolute;inset:0;width:100%;height:100%}#map>svg path{fill:none;stroke:var(--path);stroke-width:2;vector-effect:non-scaling-stroke}#map path.side{stroke-dasharray:5 6}#map path.on{stroke:var(--accent);stroke-width:2.5}
 .node{position:absolute;transform:translate(-50%,-37px);width:126px;border:0;padding:0;text-align:center;font-size:15px}
 .node b{display:grid;place-items:center;width:74px;height:74px;margin:0 auto 6px;border-radius:50%;padding:5px;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--path) 0);transition:transform .2s}.node b i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--card);font-style:normal;font-size:23px}
-.node:hover b{transform:scale(1.06)}.node span{background:var(--bg);padding:1px 6px;border-radius:6px}.node.sel b{box-shadow:0 0 0 6px #e0d8f9}.node.sel i{background:var(--accent)!important;color:var(--on)}.node.sel span{color:var(--accent)}.node.done b{background:var(--ok)}.node.done i{background:var(--ok)!important;color:var(--on)}
+.node:hover b{transform:scale(1.06)}.node span{background:var(--bg);padding:1px 6px;border-radius:6px}.node.sel b{box-shadow:0 0 0 6px #e0d8f9}.node.sel i{background:var(--accent)!important;color:var(--on);border:2px solid var(--card)}.node.sel span{color:var(--accent)}.node.done b{background:var(--ok)}.node.done i{background:var(--ok)!important;color:var(--on)}
 .el{position:absolute;transform:translate(-50%,-50%);font-size:13px;line-height:1.3;background:var(--bg);color:var(--accent);padding:2px 7px;border-radius:6px;white-space:nowrap;pointer-events:none}
 #lesson{padding:14px max(16px,3vw) 0;scroll-margin-top:66px;container-type:inline-size;max-width:1010px;width:100%;margin:0 auto}
 .seg{display:flex;gap:5px;margin:0 0 6px}.seg button{flex:1;height:32px;min-height:0;padding:0;border:0;background:none;display:grid;align-items:center}.seg i{height:7px;border-radius:9px;background:var(--up)}.seg .seen i{background:#b8a5f2}.seg .now i{background:var(--accent)}.seg .ok i{background:var(--ok)}
@@ -50,6 +50,14 @@ main{display:grid;grid-template-columns:minmax(320px,4fr) 8fr;align-items:start}
 @media(min-width:960px) and (max-height:760px){.say{min-height:1.4em;margin:4px auto}.call{padding:9px 16px}.pg{gap:10px}.td section{gap:4px}.sp section{padding:7px 20px}.sp svg{height:18px}}
 .pg>:not(h2){zoom:var(--z,1)}.qz button,.why,.match,.st code{overflow-wrap:anywhere}
 @media(max-width:959px){.hub b{white-space:normal;text-align:center;max-width:96px;font-size:12px;padding:7px 9px;border-radius:14px;overflow-wrap:anywhere}}
+/* Boxes are as tall as what's in them, with more air on taller screens. Only code and chat fill the page. */
+.pg>.fill:not(.cw):not(.cb){flex:none}.pg>.cb{max-height:480px}.pg{--air:clamp(8px,2.3vh,22px)}
+.st li{flex:none;padding-block:var(--air)}.qz .opts{flex:none}.qz .opts button{min-height:clamp(56px,9.5vh,88px)}.vs li{flex:none;padding-block:calc(var(--air)*.75)}.sp section,.sp>div{flex:none}.sp section{padding-block:var(--air)}.td section{flex:none;padding-block:calc(var(--air)*1.25)}.zone{flex:none;padding-block:calc(var(--air)*.6)}.pg>.cards div{padding-block:calc(var(--air)*1.2)}.bug button{flex:none;min-height:clamp(34px,5.6vh,52px)}
+.box.mid{gap:var(--air);padding-block:calc(var(--air)*1.4)}.box.mid .hub{flex:none;height:clamp(150px,26vh,230px)}
+.hub b{width:max-content}@media(max-width:959px){.hub b{overflow-wrap:break-word}}
+#lesson>h2{margin-top:18px}#lesson>.cards>button{min-height:68px;background:var(--card)}
+.bug .bf .dim{color:#a6adc8}
+@media(max-width:959px){#lesson{scroll-margin-top:98px}h1{width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <header><h1 id="ttl"></h1><div class="track" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" id="bar"><i></i></div><span id="cnt"></span><button id="reset">Reset</button></header>
 <main><nav id="map" aria-label="Learning map"></nav><article id="lesson"></article></main><div id="tip" role="tooltip" hidden></div>
@@ -64,16 +72,19 @@ const HL=s=>{let o='',p=0;for(const m of s.matchAll(/(\/\/.*$|(?<=^|\s)#(?!\w+[:
 const fresh=()=>({cur:0,end:0,pos:{},max:{},ans:{},done:{},ui:{}});let S=fresh();
 const KEY='learn-repo-done-v3',K2='learn-repo-cards-v6',save=()=>{if(!INLINE)return parent.postMessage({type:'lesson:progress',progress:{done:S.done,pos:S.pos,max:S.max,ans:S.ans},lessonsDone:L.filter(l=>S.done[l.id]).length,lessonsTotal:N},'*');try{localStorage.setItem(KEY,JSON.stringify(S.done));localStorage.setItem(K2,JSON.stringify({pos:S.pos,max:S.max,ans:S.ans}))}catch{}};
 const isQ=p=>p.b[0].t==='q',right=(l,i)=>S.ans[l.id+i]===l.pages[i].b[0].c,pct=l=>S.done[l.id]?100:S.max[l.id]==null?0:Math.round(((S.max[l.id]||0)+1)/l.pages.length*90);
-const TALL=L.map((_,i)=>[i%2?70:32,10+74*i/Math.max(1,N-1)]),WIDE=L.map((_,i)=>[13+74*i/Math.max(1,N-1),i%2?69:27]);
+const TALL=L.map((_,i)=>[i%2?74:29,10+74*i/Math.max(1,N-1)]),WIDE=L.map((_,i)=>[13+74*i/Math.max(1,N-1),i%2?69:27]);
 const drawMap=()=>{const w=innerWidth<960,P=w?WIDE:TALL,cur=L[S.cur].id;let a='',b='';COURSE.edges.forEach(([f,t,s])=>{const i=by(f),j=by(t),[x1,y1]=P[i],[x2,y2]=P[j],side=j-i>1;let cx=(x1+x2)/2,cy=(y1+y2)/2;if(side){if(w)cy=y1<50?-14:112;else cx=x1<50?-12:112}const X=[x1,x1+(cx-x1)*2/3,x2+(cx-x2)*2/3,x2],Y=[y1,y1+(cy-y1)*2/3,y2+(cy-y2)*2/3,y2];
 // Ending in the other column: stay outside until level with the end, so the line goes around the circles between.
-if(side&&!w&&(j-i)%2){X[1]=X[2]=x1<50?0:100;Y[1]=(y1+y2)/2;Y[2]=y2}const on=!S.end&&(f===cur||t===cur);a+=`<path d="M${X[0]} ${Y[0]}C${X[1]} ${Y[1]} ${X[2]} ${Y[2]} ${X[3]} ${Y[3]}" class="${side?'side ':''}${on?'on':''}"/>`;if(on&&!w)b+=`<span class="el" data-q="${[...X,...Y]}">${E(s)}</span>`});
+if(side&&!w&&(j-i)%2){X[1]=X[2]=x1<50?0:100;Y[1]=(y1+y2)/2;Y[2]=y2}const on=!S.end&&(f===cur||t===cur);a+=`<path d="M${X[0]} ${Y[0]}C${X[1]} ${Y[1]} ${X[2]} ${Y[2]} ${X[3]} ${Y[3]}" class="${side?'side ':''}${on?'on':''}"/>`;if(!w&&(on||!side))b+=`<span class="el" ${side?'':`data-main="${on?1:0}" `}data-q="${[...X,...Y]}">${E(s)}</span>`});
 $('map').innerHTML=`<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${a}</svg>${b}${L.map((l,i)=>`<button class="node ${S.done[l.id]?'done':''} ${i===S.cur&&!S.end?'sel':''}" style="left:${P[i][0]}%;top:${P[i][1]}%;--p:${pct(l)}" data-n="${i}" aria-label="${i+1}. ${E(l.title)}${S.done[l.id]?', complete':''}" ${i===S.cur&&!S.end?'aria-current="true"':''}><b><i>${S.done[l.id]?'✓':i+1}</i></b><span>${E(l.label)}</span></button>`).join('')}`;
 // Each label sits on its own line, at the first spot clear of every circle, name and other label. No clear spot, no label.
+// Between neighbours it's all or none, so the map doesn't look half-labelled.
+let tight=0;
 const m=$('map').getBoundingClientRect(),full=[...document.querySelectorAll('.node b,.node span')].map(e=>e.getBoundingClientRect());
 document.querySelectorAll('.el').forEach(e=>{const c=e.dataset.q.split(',').map(Number),{width:W,height:H}=e.getBoundingClientRect(),at=(u,k)=>((1-u)**3*c[k]+3*u*(1-u)**2*c[k+1]+3*u*u*(1-u)*c[k+2]+u**3*c[k+3])/100;
 for(const u of [.5,.44,.56,.38,.62,.32,.68,.26,.74]){const x=Math.max(W/2+10,Math.min(m.width-W/2-10,at(u,0)*m.width)),y=at(u,4)*m.height,k={left:m.left+x-W/2,right:m.left+x+W/2,top:m.top+y-H/2,bottom:m.top+y+H/2};
-if(full.some(o=>k.left<o.right+5&&k.right>o.left-5&&k.top<o.bottom+5&&k.bottom>o.top-5))continue;e.style.left=x+'px';e.style.top=y+'px';full.push(k);return}e.remove()});
+if(full.some(o=>k.left<o.right+5&&k.right>o.left-5&&k.top<o.bottom+5&&k.bottom>o.top-5))continue;e.style.left=x+'px';e.style.top=y+'px';if(e.dataset.main!=='0')full.push(k);return}if(e.dataset.main)tight=1;e.remove()});
+document.querySelectorAll('[data-main]').forEach(e=>{if(tight||e.dataset.main==='0')e.remove()});
 const d=L.filter(l=>S.done[l.id]).length,p=Math.round(d/N*100);$('cnt').textContent=`${d} of ${N}`;$('bar').setAttribute('aria-valuenow',p);$('bar').firstChild.style.width=p+'%';$('ttl').textContent=COURSE.title};
 /* one component per content block; k is the block's own state key */
 const U=(k,d)=>S.ui[k]??d;
