@@ -257,7 +257,7 @@ export default function InterviewPrep({ githubRepos, reposLoading, reposError, s
             {isNew && !showAll && (
               <section className="mt-14">
                 <h2 className={sectionTitle}>Try a lesson</h2>
-                <p className={`mb-5 ${lead}`}>Yours will use your own code. This one is an example.</p>
+                <p className={`mb-5 ${lead}`}>This one explains an example chatbot. Yours will use your own code.</p>
                 <LessonDemo place="prep" />
               </section>
             )}

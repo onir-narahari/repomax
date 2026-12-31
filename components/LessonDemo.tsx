@@ -2,69 +2,58 @@
 
 import { useState } from 'react'
 import posthog from 'posthog-js'
-import { panel } from '@/components/dashboard-styles'
+import { ArrowRight } from 'lucide-react'
+import { focusRing, panel } from '@/components/dashboard-styles'
 
-const LINES = ['async function reply(chat, msg) {', '  await db.save(chat, msg)', '  const past = await db.load(chat)', '  return ai.ask(msg)', '}']
-const BUG = 3
-const ANSWERS = [0, 1, 2, 3] // the closing brace isn't a choice
+const LINES = ['async function reply(chat, msg) {', '  await db.save(chat, msg)', '  const past = await db.load(chat)', '  return ai.ask([...past, msg])', '}']
 
-/** One real kind of lesson card, playable: click the line with the bug. */
+/** One idea at a time: the line it's about, then what it does in plain words. The last one is the interview answer. */
+const STEPS = [
+  { line: 1, title: 'Save the message', text: "Now it's still there after a refresh." },
+  { line: 2, title: 'Load the whole chat', text: 'Everything said so far comes back.' },
+  { line: 3, title: 'Send all of it to the AI', text: "The AI remembers nothing, so your code has to remind it." },
+  { line: null, title: 'Now say it in an interview', text: '“The model has no memory, so I send the saved chat every time.”' },
+]
+
+/** A short lesson, playable: walks through a chatbot's code line by line. */
 export default function LessonDemo({ place }: { place: 'home' | 'prep' | 'landing' }) {
   const compact = place === 'home'
-  const [picked, setPicked] = useState<number | null>(null)
-  const found = picked === BUG
+  const [step, setStep] = useState(0)
+  const { line, title, text } = STEPS[step]
+  const last = step === STEPS.length - 1
 
-  const pick = (line: number) => {
-    if (found) return
-    setPicked(line)
-    posthog.capture('lesson_demo_answered', { correct: line === BUG, place })
-  }
-
-  const code = (
-    <div className={`overflow-hidden rounded-lg bg-[#1E1E2E] text-left font-mono text-[#CDD6F4] ${compact ? 'w-full py-1.5 text-xs' : 'py-3 text-xs sm:text-sm'}`}>
-      {LINES.map((line, i) => {
-        const size = `block w-full whitespace-pre px-4 text-left ${compact ? 'h-7 leading-7' : 'h-11 leading-[44px] sm:px-5'}`
-        if (!ANSWERS.includes(i)) return <span key={i} className={size}>{line}</span>
-        const mark = picked !== i ? (found ? '' : 'hover:bg-white/10') : found ? 'bg-emerald-400/20' : 'bg-red-400/25'
-        return (
-          <button key={i} type="button" onClick={() => pick(i)} disabled={found} aria-pressed={picked === i} className={`${size} transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#C4B5FD] ${mark}`}>
-            {line}
-          </button>
-        )
-      })}
-    </div>
-  )
-
-  if (compact) {
-    return (
-      <div className="flex h-full w-full flex-col justify-center gap-3">
-        <p role="status" className="flex min-h-10 items-center justify-center text-balance text-sm font-medium leading-5 text-dash-text">
-          {found ? 'Yes! The AI never sees the old messages.' : picked === null ? 'This AI chatbot forgets everything. Click the bug.' : 'Not that one. Try again.'}
-        </p>
-        {code}
-      </div>
-    )
+  const next = () => {
+    const to = last ? 0 : step + 1
+    setStep(to)
+    posthog.capture('lesson_demo_stepped', { step: to + 1, place })
   }
 
   return (
-    <div className={`grid gap-6 p-5 sm:p-8 ${place === 'prep' ? 'lg:grid-cols-2 lg:gap-10' : ''} ${panel}`}>
-      {code}
-      <div className="flex flex-col justify-center">
-        <p className="text-xl font-semibold leading-7 tracking-[-0.01em] text-dash-text">
-          Your AI chatbot forgets what you just told it. Which line is the bug?
-        </p>
-        <div role="status" className={`mt-3 text-[15px] leading-6 text-dash-secondary ${place === 'landing' ? 'min-h-40 sm:min-h-[5.5rem]' : 'min-h-[7.5rem]'}`}>
-          {found ? (
-            <>
-              <p><span className="font-semibold text-emerald-700">Found it.</span> It loads the past messages, then sends the AI only the new one.</p>
-              <p className="mt-3"><span className="font-semibold text-dash-text">Say it in an interview:</span> &ldquo;The model doesn&apos;t remember past calls, so I send the saved messages with each new one.&rdquo;</p>
-            </>
-          ) : picked === null ? (
-            <p>Click the line.</p>
-          ) : (
-            <p><span className="font-semibold text-dash-error">Not that one.</span> What does the AI actually get sent?</p>
-          )}
+    <div className={`flex h-full w-full flex-col text-left ${compact ? 'justify-center gap-2' : `overflow-hidden ${panel} ${place === 'prep' ? 'lg:flex-row' : ''}`}`}>
+      <div className={`bg-[#1E1E2E] font-mono text-[#CDD6F4] ${compact ? 'rounded-lg py-1.5 text-xs' : `py-4 text-xs sm:text-sm ${place === 'prep' ? 'lg:flex-1 lg:py-6' : ''}`}`}>
+        {LINES.map((code, i) => (
+          <span
+            key={i}
+            className={`block whitespace-pre border-l-[3px] transition-[background-color,opacity] duration-300 motion-reduce:transition-none ${compact ? 'h-6 px-3 leading-6' : 'h-8 px-4 leading-8 sm:px-5'} ${i === line ? 'border-[#A78BFA] bg-[#A78BFA]/25' : 'border-transparent'} ${line !== null && i !== line ? 'opacity-60' : ''}`}
+          >
+            {code}
+          </span>
+        ))}
+      </div>
+
+      <div className={`flex justify-between ${compact ? 'min-h-[4.25rem] items-end gap-4' : `flex-1 flex-col gap-4 sm:flex-row sm:items-end p-5 sm:p-6 ${place === 'prep' ? 'lg:p-8' : ''}`}`}>
+        <div role="status" className={`self-start ${compact ? 'min-w-0' : 'min-h-20'}`}>
+          <p className={`font-semibold text-dash-text ${compact ? 'text-sm leading-5' : 'text-lg leading-7'}`}>{title}</p>
+          <p className={`text-dash-secondary ${compact ? 'text-[13px] leading-5' : 'mt-1 text-[15px] leading-6'}`}>{text}</p>
         </div>
+        <button
+          type="button"
+          onClick={next}
+          className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-semibold transition-colors ${place === 'landing' ? 'bg-dash-accent text-dash-bg hover:bg-dash-accent-hover' : 'border border-dash-control bg-dash-surface text-dash-text hover:bg-dash-hover'} ${compact ? 'h-9 px-3.5 text-[13px]' : 'h-11 px-5 text-sm'} ${focusRing}`}
+        >
+          {last ? 'Again' : 'Next'} {!last && <ArrowRight className="h-3.5 w-3.5" aria-hidden />}
+          <span className="sr-only">, step {step + 1} of {STEPS.length}</span>
+        </button>
       </div>
     </div>
   )
