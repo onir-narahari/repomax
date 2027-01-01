@@ -2,6 +2,17 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["three", "@shadergradient/react"],
+  // Sign-in only works on tryrepomax.com: it's the address Supabase allows, and
+  // the sign-in cookie belongs to one host. So pages on www, or with a stray dot
+  // after .com, move there. /api and /ingest stay put, since webhooks don't follow redirects.
+  async redirects() {
+    return ["www\\.tryrepomax\\.com\\.?", "tryrepomax\\.com\\."].map((host) => ({
+      source: "/:path((?!api/|ingest/).*)",
+      has: [{ type: "host" as const, value: host }],
+      destination: "https://tryrepomax.com/:path",
+      permanent: false,
+    }));
+  },
   async rewrites() {
     return [
       {
